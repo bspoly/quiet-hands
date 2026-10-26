@@ -1,0 +1,5 @@
+node_modules/
+playtest-out/
+debug-out/
+*.log
+.DS_Store
