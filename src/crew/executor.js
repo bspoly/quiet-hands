@@ -20,6 +20,8 @@ const EVADE_WAIT_COST = 2;
 const EVADE_SPEED_SCALE = 1.7;
 const NO_ROUTE_RETRY = 4;
 const REACH_TIMEOUT = 420;
+// Actions done from a distance: how close the crew member needs to walk first.
+const RANGED = { emp: 9, smoke: 9, jam: 9, distract: 9, tranq: 5, loop: 10 };
 const FOLLOW_GAP = 1.6;
 const REPATH_FOLLOW = 1;
 const NOISE_PULSE = 1;
@@ -186,17 +188,11 @@ function closeDoorBehind(world, c) {
   }
 }
 
-function canOpenFn(world, c) {
-  return (d) => {
-    if (d.destroyed || !isLocked(d)) return true;
-    return false;
-  };
-}
+const doorIsOpenable = (d) => d.destroyed || !isLocked(d);
 
 // Advance along the current path, stopping at any door that still needs opening.
 function walk(world, c, dt, step) {
-  const canOpen = canOpenFn(world, c);
-  const res = followPath(world, c, speedFor(world, c), dt, canOpen, () => footstep(world, c));
+  const res = followPath(world, c, speedFor(world, c), dt, doorIsOpenable, () => footstep(world, c));
   if (res === 'blocked') {
     const d = doorAhead(world, c);
     if (d && step.autoOpen !== false) {
@@ -267,6 +263,17 @@ function handleBlockedDoor(world, c) {
     return true;
   }
   const method = chooseOpenMethod(world, c, d.lock, 'auto');
+  // On a quiet job, wait for a follower who can do it silently rather than burning the door.
+  const loud = method === 'thermite' || method === 'drill';
+  const quieter = world.crew.some((o) => {
+    if (o === c || !o.active || o.followTarget !== c.id) return false;
+    const m = chooseOpenMethod(world, o, d.lock, 'auto');
+    return m && m !== 'thermite' && m !== 'drill';
+  });
+  if (loud && quieter && c.posture !== 'run') {
+    c.moving = false;
+    return true;
+  }
   if (method) {
     c.blockedDoor = null;
     const desc = describeAction(world, c, { action: 'open', target: { ref: `door:${d.id}` } });
@@ -423,7 +430,9 @@ function approachNode(world, c, tx, ty, f, autoOpen) {
     const t = world.grid.floors[f].tiles[ny * world.grid.W + nx];
     if (t === TILE.WALL || t === TILE.FURNITURE || t === TILE.COVER || t === TILE.VOID) continue;
     if (onLaserCell(world, f, ny * world.grid.W + nx)) continue;
-    opts.push(nodeOf(world.grid, f, nx, ny));
+    const candidate = nodeOf(world.grid, f, nx, ny);
+    if (world.avoidCost && world.avoidCost(candidate) > 0) continue;
+    opts.push(candidate);
   }
   let best = -1;
   let bestLen = Infinity;
@@ -462,16 +471,22 @@ function runAction(world, c, dt, step) {
   const lane = c.lane;
   const pos = targetPos(world, step);
   const inPlace = step.action === 'disguise' || step.action === 'drop';
-  const thrown = ['emp', 'smoke', 'jam', 'distract', 'tranq'].includes(step.action);
   if (!pos && !inPlace) return failStep(world, c, step, 'no target');
-  if (pos && !inPlace && !thrown) {
+  if (pos && !inPlace) {
     const dist = pos.f === c.f ? Math.hypot(pos.x - c.x, pos.y - c.y) : Infinity;
-    if (dist > REACH) {
+    if (dist > (RANGED[step.action] ?? REACH)) {
       lane.repath = (lane.repath ?? 0) - dt;
       if ((!hasPath(c) && !c.transit) || lane.repath <= 0) {
         lane.repath = pos.obj?.kind === 'guard' ? REPATH_FOLLOW : Infinity;
         const a = approachNode(world, c, Math.floor(pos.x), Math.floor(pos.y), pos.f, step.autoOpen !== false);
-        if (!a) return failStep(world, c, step, 'cannot reach target');
+        if (!a) {
+          // A teammate may still be opening the way there.
+          lane.noRoute = (lane.noRoute ?? 0) + dt;
+          lane.repath = 0;
+          if (lane.noRoute >= NO_ROUTE_RETRY) failStep(world, c, step, 'cannot reach target');
+          return;
+        }
+        lane.noRoute = 0;
         setPath(c, a.path);
       }
       if (!c.transit && step.cautious !== false && pos.obj?.kind !== 'guard' && cautionHold(world, c, step, dt)) return;
@@ -514,7 +529,8 @@ function runFollow(world, c, dt, step) {
   updateVisibility(world, c);
   // Help with a door the leader is stuck at.
   const d = leader.blockedDoor;
-  if (d && isLocked(d) && chooseOpenMethod(world, c, d.lock, 'auto')) {
+  const helperMethod = d && isLocked(d) ? chooseOpenMethod(world, c, d.lock, 'auto') : null;
+  if (helperMethod && (leader.posture === 'run' || (helperMethod !== 'thermite' && helperMethod !== 'drill'))) {
     const dist = d.f === c.f ? Math.hypot(d.x + 0.5 - c.x, d.y + 0.5 - c.y) : Infinity;
     if (dist <= REACH) {
       clearPath(c);

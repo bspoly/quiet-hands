@@ -66,7 +66,7 @@ export function createRun(B, members, rawPlan, opts = {}) {
 
 export function applyOrder(world, order) {
   const c = world.crew.find((m) => m.id === order.member);
-  world.log('order', { ...order });
+  world.log('order', { order: order.type, member: order.member });
   if (order.type === 'abortAll') {
     for (const m of world.crew) if (m.active) abortToExit(world, m, 'called off');
     return;

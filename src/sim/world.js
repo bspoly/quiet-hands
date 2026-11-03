@@ -307,6 +307,8 @@ export class World {
     if (this.postStep) this.postStep(this, dt);
     if (this.checkOutcome) this.checkOutcome(this);
     this.tick++;
+    // Keep t current between ticks, so a live order logged while paused reads the same in a replay.
+    this.t = this.tick * dt;
   }
 
   run(seconds) {

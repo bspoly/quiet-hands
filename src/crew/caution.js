@@ -121,7 +121,9 @@ export function nearestHiddenTile(world, c, maxSteps = 6) {
         const i = ny * W + nx;
         if (seen.has(i) || !WALKABLE[fl.tiles[i]]) continue;
         seen.add(i);
-        if (!tileExposed(world, c, c.f, nx, ny) && !onLaserCell(world, c.f, i)) return c.f * W * H + i;
+        const node = c.f * W * H + i;
+        if (world.avoidCost && world.avoidCost(node) > 0) continue;
+        if (!tileExposed(world, c, c.f, nx, ny) && !onLaserCell(world, c.f, i)) return node;
         next.push([nx, ny]);
       }
     }

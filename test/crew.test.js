@@ -158,8 +158,9 @@ test('stress builds near a guard and a nervy member freezes before bolting', () 
     c.y = g.y;
     g.awareness[0] = 0.9;
   };
-  // Hold the guard still so the test measures only stress.
+  // Stop the guard ending the test early, so it measures only stress.
   g.def = { ...g.def, sharpness: 0 };
+  w.tun.catchTime = 1e9;
   for (let i = 0; i < 400 && !c.bolted; i++) w.step();
   assert.ok(w.events.some((e) => e.type === 'panic' && e.kind === 'freeze'), 'froze');
   assert.ok(c.bolted, 'bolted');
