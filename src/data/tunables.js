@@ -138,7 +138,7 @@ const DEFS = {
   repPerJob: [10, 0, 50, 'Reputation gained for a clean job.'],
 
   // Generator
-  guardDensity: [1, 0.2, 3, 'Guards per 120 walkable tiles at difficulty 1, before modifiers.'],
+  guardDensity: [1, 0.2, 3, 'Multiplier on guards per 300 walkable tiles at standard difficulty.'],
   cameraDensity: [1, 0, 3, 'Cameras per corridor segment at difficulty 1.'],
   generatorRetries: [24, 1, 200, 'Seeds tried before giving up on a solvable level.'],
 
