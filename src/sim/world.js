@@ -62,6 +62,10 @@ export class World {
     this.powerOut = false;
     this.alarmPanelOff = false;
     this.signals = new Map();
+    this.links = new Map();
+    this.teamKeys = new Set();
+    this.teamCard = 0;
+    this.secured = [];
     this.outcome = null;
 
     this.guards = B.guards.map((s) => createGuard(s, this, this.crew.length));
@@ -257,6 +261,22 @@ export class World {
     }
   }
 
+  updateBreaker() {
+    if (this.breakerUntil && this.t >= this.breakerUntil) {
+      this.breakerUntil = 0;
+      if (this.powerOut) this.setPower(true);
+    }
+  }
+
+  addLink(a, b, cost) {
+    const push = (from, to) => {
+      if (!this.links.has(from)) this.links.set(from, []);
+      this.links.get(from).push({ to, cost });
+    };
+    push(a, b);
+    push(b, a);
+  }
+
   updateTimedEffects() {
     for (let i = this.smokes.length - 1; i >= 0; i--) {
       const s = this.smokes[i];
@@ -274,6 +294,7 @@ export class World {
     this.t = this.tick * dt;
     if (this.preStep) this.preStep(this, dt);
     this.updateOutage();
+    this.updateBreaker();
     this.updateTimedEffects();
     if (this.crewStep) for (const c of this.crew) if (c.active) this.crewStep(this, c, dt);
     updateCameras(this, dt);

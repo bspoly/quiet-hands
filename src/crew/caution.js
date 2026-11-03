@@ -4,10 +4,13 @@
 // sweep, which is exactly why observation plans survive timing noise and fixed-time plans do not.
 import { sightStrength } from '../perception/vision.js';
 import { cameraDirAt, cameraLive } from '../security/cameras.js';
+import { laserOn } from '../security/sensors.js';
 import { decodeNode } from '../sim/pathfind.js';
 import { WALKABLE } from '../buildings/tiles.js';
 
-const LOOKAHEAD = [0, 1, 2];
+const LOOKAHEAD = [0, 1, 2, 3.5, 5];
+// Long enough to cross one laser tile at a sneak.
+const LASER_LOOKAHEAD = [0, 0.5, 1, 1.5, 2];
 const TOLERANCE = 0.035;
 const OBSERVE_RANGE = 16;
 const scratch = {};
@@ -82,6 +85,23 @@ export function tileExposed(world, c, f, x, y) {
   return false;
 }
 
+export function onLaserCell(world, f, tile) {
+  for (const s of world.sensors) if (s.kind === 'laser' && s.armed && s.f === f && s.cellSet.has(tile)) return true;
+  return false;
+}
+
+// A live laser cell, or one about to fire. Lasers cycle, so unlike a guard this is always
+// worth waiting out: no crew member ever commits through one.
+export function laserBlocks(world, f, x, y) {
+  if (world.powerOut || world.alarmPanelOff) return false;
+  const tile = y * world.grid.W + x;
+  for (const s of world.sensors) {
+    if (s.kind !== 'laser' || !s.armed || s.f !== f || !s.cellSet.has(tile)) continue;
+    for (const dt of LASER_LOOKAHEAD) if (laserOn(s, world.t + dt)) return true;
+  }
+  return false;
+}
+
 // The closest tile, within a short walk, that is out of sight. Returns a node or -1.
 export function nearestHiddenTile(world, c, maxSteps = 6) {
   const { grid } = world;
@@ -101,7 +121,7 @@ export function nearestHiddenTile(world, c, maxSteps = 6) {
         const i = ny * W + nx;
         if (seen.has(i) || !WALKABLE[fl.tiles[i]]) continue;
         seen.add(i);
-        if (!tileExposed(world, c, c.f, nx, ny)) return c.f * W * H + i;
+        if (!tileExposed(world, c, c.f, nx, ny) && !onLaserCell(world, c.f, i)) return c.f * W * H + i;
         next.push([nx, ny]);
       }
     }

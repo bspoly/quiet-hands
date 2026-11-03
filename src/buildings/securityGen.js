@@ -69,7 +69,7 @@ function wallFloorTile(rng, B, r) {
 export function placeGuards(rng, B, template, diff, fx, guardDensity) {
   const guards = [];
   const area = walkableCount(B);
-  const want = Math.round((area / 300) * template.guards.perArea * diff.guardScale * fx.guardScale * guardDensity);
+  const want = Math.round((area / 400) * template.guards.perArea * diff.guardScale * fx.guardScale * guardDensity);
   const add = (spec) => {
     const first = spec.route[0];
     guards.push({ id: guards.length, f: first.f, x: first.x, y: first.y, breakAt: null, ...spec });

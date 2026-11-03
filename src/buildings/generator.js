@@ -55,7 +55,7 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt })
       corridorStyle: W >= 50 || shape.chance(0.5) ? 'tee' : 'spine',
     });
     assignRooms(root.fork('program'), L.rooms, template.program, L.footprint, L.ground, L.floors.length);
-    const ext = addExterior(root.fork('exterior'), L, { W, barGround: type === 'bank' });
+    const ext = addExterior(root.fork('exterior'), L, { W, barGround: type === 'bank', targetRoom: template.target.room });
     Object.assign(L, ext);
   }
   stampDoors(L.floors, W, L.doors);

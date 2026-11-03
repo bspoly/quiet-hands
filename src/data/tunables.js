@@ -64,6 +64,7 @@ const DEFS = {
   searchRadius: [6, 2, 15, 'Radius in tiles of a local search.'],
   loseTime: [4, 1, 15, 'Seconds without sight before a pursuing guard switches to searching.'],
   catchRange: [0.9, 0.5, 1.5, 'Distance at which a pursuing guard catches a crew member.'],
+  catchTime: [1.2, 0, 5, 'Seconds in reach before a pursuing guard has hold of someone. A last chance to act.'],
   stuckTime: [6, 2, 30, 'Seconds of no progress before a guard repaths or gives up a goal.'],
   koDuration: [240, 30, 900, 'Seconds a knocked out guard stays down.'],
   tranqDuration: [420, 60, 1200, 'Seconds a tranquillised guard stays down.'],
@@ -126,10 +127,14 @@ const DEFS = {
   smokeRadius: [2.5, 1, 6, 'Radius in tiles of a smoke bomb.'],
   jamDuration: [90, 10, 600, 'Seconds a jammer blocks guard radios.'],
   disguiseTime: [6, 1, 30, 'Seconds to change into a disguise.'],
+  breakerOutage: [60, 10, 300, 'Seconds the lights and cameras stay down after pulling a breaker.'],
+  climbTime: [9, 2, 40, 'Seconds to climb to an upper window or the roof at climb skill 3.'],
+  ventGrateTime: [4, 1, 20, 'Seconds to take the grate off an exterior vent or sewer.'],
+  idleEndTime: [45, 10, 300, 'Seconds with the whole crew idle before the sim calls the run over.'],
 
   // Stress
-  stressNearGuard: [6, 0, 30, 'Stress per second while a guard is within 4 tiles.'],
-  stressSeen: [25, 0, 100, 'Stress per second at full awareness on you.'],
+  stressNearGuard: [2.5, 0, 30, 'Stress per second while a guard is within 4 tiles.'],
+  stressSeen: [14, 0, 100, 'Stress per second at full awareness on you.'],
   stressAlarm: [4, 0, 30, 'Stress per second while the alarm is up.'],
   stressRecover: [3, 0, 20, 'Stress recovered per second when nothing is happening.'],
   stressLeaderAura: [0.5, 0, 1, 'Stress gain multiplier within comms of the planner.'],
@@ -147,9 +152,9 @@ const DEFS = {
   repPerJob: [10, 0, 50, 'Reputation gained for a clean job.'],
 
   // Generator
-  guardDensity: [1, 0.2, 3, 'Multiplier on guards per 300 walkable tiles at standard difficulty.'],
+  guardDensity: [1, 0.2, 3, 'Multiplier on guards per 400 walkable tiles at standard difficulty.'],
   cameraDensity: [1, 0, 3, 'Cameras per corridor segment at difficulty 1.'],
-  generatorRetries: [24, 1, 200, 'Seeds tried before giving up on a solvable level.'],
+  generatorRetries: [40, 1, 200, 'Seeds tried before giving up on a solvable level.'],
 
   // Stress test
   stressRuns: [200, 10, 2000, 'Default simulations per stress test.'],

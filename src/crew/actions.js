@@ -12,6 +12,7 @@ import { CARRY_SLOTS } from '../data/loot.js';
 const TRANQ_RANGE = 6;
 const BEHIND_ARC = 1.9;
 const THROW_RANGE = 10;
+export const LOOP_RANGE = 12;
 export const REACH = 1.75;
 const HIDE_TIME = 8;
 const HACK_NOISE = 0;
@@ -126,12 +127,8 @@ export function describeAction(world, c, step) {
     case 'key': {
       if (!target) return fail('no such target');
       const lock = target.lock ?? null;
-      if (target.kind === undefined && target.rooms === undefined && !lock) return fail('nothing to open');
-      if (target.rooms && (target.open && !isLocked(target))) return done('already open');
-      if (target.containerKind || target.kind) {
-        if (target.open) return done('already open');
-      }
-      if (!isLocked(target)) return done('already open');
+      if (!lock) return fail('nothing to open');
+      if (target.open || !isLocked(target)) return done('already open');
       const wanted = action === 'open' ? 'auto' : action;
       const method = chooseOpenMethod(world, c, lock, wanted);
       if (!method) return fail(`cannot ${action} this lock (${lock?.type} ${lock?.level})`);
@@ -159,6 +156,7 @@ export function describeAction(world, c, step) {
     case 'loop':
       if (!target || target.state === undefined) return fail('no camera');
       if (!hasTool(c, 'loopbox')) return fail('no loop box');
+      if (target.f !== c.f || Math.hypot(target.x - c.x, target.y - c.y) > LOOP_RANGE) return fail('too far from the camera');
       return { ok: true, time: skillTime(tun, tun.hackTimePerLevel, c.member.stats.hack, c.member, 'hack'), noise: 0, kind: action, suspicious: true, finish: () => loopCamera(world, c, target) };
     case 'disarm':
       return describePanel(world, c, target);
@@ -200,7 +198,6 @@ export function isLocked(t) {
 }
 
 function finishOpen(world, c, target, method) {
-  const { tun } = world;
   if (method === 'drill') useTool(world, c, 'drill');
   if (method === 'badge') useTool(world, c, 'badge');
   if (method === 'thermite') {
@@ -221,7 +218,6 @@ function finishOpen(world, c, target, method) {
     }
   }
   world.log('opened', { actor: c.id, method, f: target.f, x: target.x, y: target.y, thing: target.rooms ? 'door' : target.kind });
-  void tun;
 }
 
 function describeGrab(world, c, target) {
@@ -395,7 +391,7 @@ function describeHub(world, c, p) {
 function pullBreaker(world, c, p) {
   world.log('breakerPulled', { actor: c.id, panel: p.id });
   world.setPower(false);
-  world.breakerUntil = world.t + world.B_OUTAGE;
+  world.breakerUntil = world.t + world.tun.breakerOutage;
   world.dispatchTo(p, 'powerCut');
 }
 

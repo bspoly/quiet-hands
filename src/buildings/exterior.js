@@ -3,6 +3,7 @@
 // tile inside the building, with the capabilities needed to use them.
 import { TILE, idx } from './tiles.js';
 import { makeDoor, exteriorSides } from './layout.js';
+import { ROOM_KINDS } from '../data/rooms.js';
 
 const SIDE_OUT = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 
@@ -95,7 +96,9 @@ export function addExterior(rng, L, opts) {
   // Windows on exterior walls, every storey above the basement.
   for (const r of rooms) {
     if (r.f < ground || r.kind === 'stairs' || r.kind === 'lift' || r.kind === 'corridor') continue;
-    if (r.kind === 'vault' || r.kind === 'prototype' || r.kind === 'panic') continue;
+    // Secure rooms have no windows, so the score is never one pane of glass from the street.
+    if ((ROOM_KINDS[r.kind]?.security ?? 0) >= 3) continue;
+    if (r.kind === opts.targetRoom) continue;
     for (const side of exteriorSides(r, fp)) {
       const len = sideLen(r, side);
       const count = len >= 7 ? 2 : 1;

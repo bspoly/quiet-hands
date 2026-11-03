@@ -411,9 +411,14 @@ function updatePursuing(world, g, dt) {
   faceHeading(g, world, dt);
   const r = move(world, g, dt);
   if (r === 'blocked') clearPath(g);
+  // Laying hands on someone takes a moment, so being spotted is never the same instant as being caught.
   if (c.f === g.f && !c.transit && Math.hypot(c.x - g.x, c.y - g.y) <= world.tun.catchRange) {
-    world.catchCrew(g, c);
-  }
+    g.catchT = (g.catchT ?? 0) + dt;
+    if (g.catchT >= world.tun.catchTime) {
+      g.catchT = 0;
+      world.catchCrew(g, c);
+    }
+  } else g.catchT = 0;
 }
 
 function updateReturning(world, g, dt) {

@@ -27,7 +27,10 @@ export function createCrewAgent(member, index, B) {
     disguiseQuality: member.stats.disguise ?? 1,
     busySuspicious: false,
     hasRadio: false,
-    stress: 0,
+    tools: { ...(member.loadout ?? {}) },
+    lane: null,
+    work: null,
+    stress: member.stress ?? 0,
     panic: null,
     stepLabel: null,
   };
