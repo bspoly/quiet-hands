@@ -11,6 +11,12 @@ import { RANK, STATE } from '../../src/guards/guard.js';
 const openEverything = { canDoor: () => true, vents: false };
 const member = { id: 'x', name: 'Intruder', role: 'muscle', stats: { stealth: 3, speed: 3, nerve: 3, disguise: 1, strength: 3 } };
 
+// A permanent transit takes the intruder out of perception, so the scenario tests the guards'
+// reaction to the event alone, without them catching the intruder first.
+function unseen(c) {
+  c.transit ??= { f: c.f, x: c.x, y: c.y, left: Infinity, total: Infinity };
+}
+
 function placeInside(world, c, room) {
   const r = world.B.rooms[room];
   const n = nearestPassable(world.grid, r.f, r.x + 1, r.y + 1, openEverything, 4);
@@ -67,15 +73,29 @@ export const SCENARIOS = {
   // A noise-maker every 20 seconds at the same spot: the bait trick.
   baitNoise(world, c, dt, rt) {
     c.moving = false;
+    unseen(c);
     rt.t = (rt.t ?? 0) + dt;
     if (rt.t >= 20) {
       rt.t = 0;
-      world.emitNoise(c.f, c.x, c.y, world.tun.noiseDistract, 'distract', c.id);
+      world.emitNoise(c.f, c.x, c.y, world.tun.noiseGlassBreak, 'distract', c.id, 2);
+    }
+  },
+  // As koGuard, but the body is hidden at once, so only the missed radio call can give it away.
+  koHidden(world, c, dt, rt) {
+    c.moving = false;
+    unseen(c);
+    if (!rt.done && world.t >= 5) {
+      rt.done = true;
+      const g = world.guards.find((o) => !o.post && !o.def.cannotOpenDoors && !o.disabled) ?? world.guards[0];
+      world.disableGuard(g, 'tied', null, c.id);
+      world.removeClue(g.body);
+      g.body = null;
     }
   },
   // Knocks out the first patrolling guard at 30 s, so everyone else has to deal with it.
   koGuard(world, c, dt, rt) {
     c.moving = false;
+    unseen(c);
     if (!rt.done && world.t >= 30) {
       rt.done = true;
       const g = world.guards.find((o) => !o.post && !o.def.cannotOpenDoors && !o.disabled) ?? world.guards[0];

@@ -145,6 +145,13 @@ function evaluate(world, g) {
 // it: the same trick works less and less, and eventually raises the alert.
 function investigate(world, g) {
   const stim = g.stim;
+  // The monitor stays at the desk and sends someone else, so noise cannot clear the cameras.
+  if (g.monitor && stim && stim.kind === 'noise') {
+    world.dispatchTo(stim, 'noise');
+    g.stim = null;
+    g.suspicion = 0;
+    return;
+  }
   if (stim && stim.kind === 'noise') {
     const spots = g.mem.noiseSpots;
     let spot = spots.find((s) => s.f === stim.f && Math.hypot(s.x - stim.x, s.y - stim.y) < 4);
@@ -226,7 +233,8 @@ function updatePatrol(world, g, dt) {
   }
   if (g.pauseLeft > 0) {
     g.pauseLeft -= dt;
-    scan(g, world, dt);
+    if (hasPath(g)) move(world, g, dt); // Stepping aside from a colleague.
+    else scan(g, world, dt);
     return;
   }
   if (!hasPath(g)) {
@@ -553,7 +561,9 @@ function nearestFree(world, g) {
     const nx = scratch.x + dx;
     const ny = scratch.y + dy;
     if (nx < 0 || ny < 0 || nx >= grid.W || ny >= grid.H) continue;
-    if (WALKABLE[grid.floors[g.f].tiles[ny * grid.W + nx]]) return nodeOf(grid, g.f, nx, ny);
+    if (!WALKABLE[grid.floors[g.f].tiles[ny * grid.W + nx]]) continue;
+    const taken = world.guards.some((o) => o !== g && o.f === g.f && Math.hypot(o.x - nx - 0.5, o.y - ny - 0.5) < 0.6);
+    if (!taken) return nodeOf(grid, g.f, nx, ny);
   }
   return -1;
 }

@@ -172,6 +172,10 @@ export class World {
     response.callBackup(this, caller, stim);
   }
 
+  dispatchTo(where, kind, urgent) {
+    return response.dispatchTo(this, where, kind, urgent);
+  }
+
   // A room to take a break or hand over in: the staff room if there is one, or the security
   // room. Returns -1 if neither is reachable, in which case the guard breaks where they are.
   breakRoomNode(g) {

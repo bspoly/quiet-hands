@@ -39,7 +39,7 @@ test('detection is deterministic: same seed, same event log', () => {
 });
 
 test('a knocked out guard misses radio, and someone comes to check', () => {
-  const r = runGuardScenario({ seed: 'radio', type: 'bank', scenario: 'koGuard', seconds: 300 });
+  const r = runGuardScenario({ seed: 'radio', type: 'bank', scenario: 'koHidden', seconds: 300 });
   const ev = r.world.events;
   assert.ok(ev.some((e) => e.type === 'radioMissed'), 'radio missed');
   assert.ok(ev.some((e) => e.type === 'dispatch' && e.kind === 'missedRadio'), 'dispatched');
@@ -64,6 +64,15 @@ test('the bait trick stops working: repeated noise at one spot escalates', () =>
     if (r.world.events.some((e) => e.type === 'alertLevel' && e.reason === 'repeat-noise')) escalated = true;
   }
   assert.ok(escalated);
+});
+
+test('the camera monitor cannot be baited away from the desk by noise', () => {
+  for (const seed of ['n1', 'n2', 'n3']) {
+    const r = runGuardScenario({ seed, type: 'bank', scenario: 'baitNoise', seconds: 200 });
+    const m = r.world.guards.find((g) => g.monitor);
+    assert.equal(m.state, STATE.POST);
+    assert.ok(!r.world.events.some((e) => e.type === 'stateChange' && e.actor === m.id && e.to === STATE.SUSPICIOUS));
+  }
 });
 
 test('every guard state has a defined rank', () => {
