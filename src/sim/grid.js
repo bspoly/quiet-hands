@@ -32,7 +32,7 @@ export function setDoorOpen(grid, door, open) {
   door.open = open;
   const fl = grid.floors[door.f];
   const i = idx(grid.W, door.x, door.y);
-  fl.opaque[i] = open || fl.smoke[i] ? (fl.smoke[i] ? 1 : 0) : 1;
+  fl.opaque[i] = !open || fl.smoke[i] > 0 ? 1 : 0;
 }
 
 // Smoke blocks sight wherever it is, on top of the static tile. Counted so overlapping

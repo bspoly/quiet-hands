@@ -49,7 +49,16 @@ const DEFS = {
   hearSuspicion: [35, 0, 100, 'Suspicion added by a clearly heard noise at full intensity.'],
   suspicionDecay: [1.5, 0, 10, 'Suspicion lost per second while nothing new happens.'],
 
+  hearCurious: [18, 5, 60, 'Suspicion at which a guard stops and turns towards a sound.'],
+  hearSuspicious: [45, 15, 90, 'Suspicion at which a guard walks over to investigate a sound.'],
+  repeatNoiseEscalate: [3, 2, 10, 'Times a guard investigates the same spot before treating it as a real threat.'],
+
   // Guard behaviour timers
+  turnRate: [3.2, 1, 10, 'Radians per second a guard can turn, so cones swing rather than snap.'],
+  scanArc: [0.9, 0, 2, 'Half-arc in radians a pausing guard sweeps while looking around.'],
+  alarmDelay: [6, 0, 30, 'Seconds after spotting an intruder before a guard hits the alarm. The window to silence them.'],
+  freeColleagueTime: [4, 1, 20, 'Seconds to revive or untie a colleague.'],
+  cameraDarkNotice: [20, 2, 120, 'Seconds before a monitor reports a dead camera feed.'],
   curiousTime: [3, 1, 10, 'Seconds a curious guard looks before relaxing.'],
   searchTime: [25, 5, 120, 'Seconds a guard searches around a spot before giving up.'],
   searchRadius: [6, 2, 15, 'Radius in tiles of a local search.'],
