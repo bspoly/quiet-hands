@@ -12,7 +12,8 @@ import { GUARD_TYPES } from '../../data/guardTypes.js';
 import { coneColor } from '../../render/palette.js';
 
 const REPLAY_RATES = [1, 4, 16];
-const LANE_H = 14;
+const LANE_H = 16;
+const SWIM_WIDTH = 350;
 const CINEMATIC_EASE = 0.06;
 const CINEMATIC_ZOOM = 30;
 const EVENT_LEAD = 2;
@@ -112,7 +113,7 @@ export function reviewScreen(app, { op, world }) {
 
   function guardsPanel() {
     const lanes = guardStateTimeline(world).filter((_, i) => !world.guards[i].unknown);
-    const c = h('canvas', { width: 700, height: Math.max(40, lanes.length * LANE_H + 4), id: 'swim', style: { width: '100%', cursor: 'pointer' }, onclick: (e) => {
+    const c = h('canvas', { width: SWIM_WIDTH, height: Math.max(40, lanes.length * LANE_H + 4), id: 'swim', style: { width: `${SWIM_WIDTH}px`, maxWidth: '100%', cursor: 'pointer' }, onclick: (e) => {
       const r = c.getBoundingClientRect();
       seek(((e.clientX - r.left) / r.width) * outcome.time);
     } });
@@ -184,7 +185,8 @@ export function reviewScreen(app, { op, world }) {
           renderBar();
         } else seek(next);
       }
-      if (ui.cinematic && ui.replay) cinematic();
+      // Only move the camera while the replay is playing, or just after a jump to an event.
+      if (ui.cinematic && ui.replay && (ui.rate || ui.focus)) cinematic();
       map.draw({ world: ui.replay, reveal: true, alpha: 1 }, now);
     },
     onKey(e) {

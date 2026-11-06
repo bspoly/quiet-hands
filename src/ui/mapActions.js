@@ -26,6 +26,40 @@ function lockText(lock, intel, id) {
   return `${lock.type} ${lvl}`;
 }
 
+const TILE_TIPS = {
+  [TILE.COVER]: 'Low furniture. Sneak behind it and anyone further off cannot see you.',
+  [TILE.FURNITURE]: 'Tall furniture. Blocks movement and sight.',
+  [TILE.STAIRS]: 'Stairs.',
+  [TILE.LIFT]: 'A lift. Stops working in a power cut.',
+  [TILE.VENT]: 'A vent. Crew can crawl through, slowly, without bulky loot. Guards cannot follow or see through.',
+  [TILE.WINDOW]: 'A window. See through it. With a glass cutter, a way in.',
+};
+
+// A short description of what is on a tile, as far as the crew knows. Empty if nothing.
+export function describeTile(B, intel, f, x, y) {
+  if (x < 0 || y < 0 || x >= B.W || y >= B.H) return '';
+  const known = (room) => !intel || intel.rooms.includes(room);
+  const parts = [];
+  const door = B.doors.find((d) => d.f === f && d.x === x && d.y === y);
+  if (door) parts.push(`Door: ${lockText(door.lock, intel, door.id)}.`);
+  for (const c of B.containers) if (c.f === f && c.x === x && c.y === y && known(c.room)) parts.push(`${CONTAINER_KINDS[c.kind]?.label}: ${c.lock.type === 'none' ? 'not locked' : `${c.lock.type} ${c.lock.level}`}${c.alarmed ? ', wired to the alarm' : ''}.`);
+  for (const l of B.loot) if (l.f === f && l.x === x && l.y === y && known(l.room)) parts.push(`${l.label}, about $${l.value.toLocaleString('en-US')}, ${l.weight} kg${l.target ? '. The main score' : ''}.`);
+  for (const k of B.keys) if (k.f === f && k.x === x && k.y === y && known(k.room)) parts.push(`${k.label}.`);
+  for (const p of B.panels) if (p.f === f && p.x === x && p.y === y && known(p.room)) parts.push(p.kind === 'alarm' ? 'Alarm panel: hack it to kill every sensor.' : p.kind === 'breaker' ? 'Breaker box: cuts the lights and cameras for a minute.' : 'Camera hub: loop every feed, once the monitor is out of the way.');
+  for (const c of B.cameras) if (c.f === f && c.x === x && c.y === y && (!intel || intel.cameras.includes(c.id))) parts.push('A camera. Sweeps on a fixed cycle, and matters only if someone is watching the monitors.');
+  for (const s of B.sensors) {
+    if (s.f !== f || (intel && !intel.sensors.includes(s.id))) continue;
+    if (s.cells?.some(([cx, cy]) => cx === x && cy === y)) parts.push(s.kind === 'plate' ? 'Pressure plate. Known plates are routed around.' : 'Laser line. Cycles on and off, so time it, or kill it at a panel.');
+    if (s.kind === 'motion' && Math.hypot(s.x - x, s.y - y) <= s.radius) parts.push('Motion sensor. Anything faster than a sneak sets it off.');
+  }
+  const z = B.exitZone;
+  if (f === z.f && x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h) parts.push('The way out. Crew get away once they reach it.');
+  for (const e of B.entries) if (f === B.ground && e.out.x === x && e.out.y === y && e.kind !== 'window') parts.push(`A way in: the ${e.kind}.`);
+  const tip = TILE_TIPS[B.floors[f].tiles[y * B.W + x]];
+  if (tip && !parts.length && (!intel || known(B.floors[f].room[y * B.W + x]) || intel.exterior)) parts.push(tip);
+  return parts.join(' ');
+}
+
 // Sections of { label, steps?: fn(), tip, disabled } for a tile, given what is believed known.
 export function actionsAt(op, member, f, x, y, opts = {}) {
   const { B, intel } = op;

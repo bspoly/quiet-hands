@@ -33,11 +33,16 @@ export function executionScreen(app, { op }) {
   const variation = `live-${op.runs.length}`;
   const world = startReal(op, variation);
   op.currentVariation = variation;
-  const map = new MapView(app, op.B, { onTile: tileClicked });
+  const map = new MapView(app, op.B, { onTile: tileClicked, intel: op.intel });
   const left = h('div.sidebar.left.scroll');
   const right = h('div.sidebar');
   const feed = h('div.feed.scroll.grow', { id: 'feed', style: { padding: '8px 10px' } });
   const top = h('div.topbar');
+  const clockEl = h('span.big.mono', { id: 'run-clock' });
+  const ladderEl = h('div.ladder', { id: 'ladder', tip: 'The response ladder.' });
+  const timerEl = h('span.row');
+  const takeEl = h('div.big.gold');
+  const stressBars = new Map();
   const lesson = op.lesson ? new TutorialPanel(op.lesson, () => ({ op, world, app })) : null;
   if (lesson) map.el.append(lesson.el);
   const ui = { paused: false, speed: app.settings.speed, acc: 0, selected: op.members[0]?.id ?? null, hudT: 0, eventIdx: 0, follow: true, ended: false, lastAlarm: false };
@@ -70,18 +75,53 @@ export function executionScreen(app, { op }) {
     renderTop();
   }
 
+  // Buttons are only rebuilt when they change. Rebuilding one between mouse down and mouse up
+  // would eat the click, so everything that ticks is updated in place.
   function renderTop() {
     clear(top);
-    const a = world.alert;
-    put(top, 
+    put(
+      top,
       h('button', { id: 'btn-pause', class: ui.paused ? 'active' : '', onclick: togglePause, tip: `Pause and think (${app.settings.keys.pause === ' ' ? 'Space' : app.settings.keys.pause}). No clock runs while paused.` }, ui.paused ? 'Resume' : 'Pause'),
       h('div.row', { style: { gap: '2px' } }, SPEEDS.map((s) => h('button.small', { class: ui.speed === s ? 'active' : '', 'data-speed': s, onclick: () => setSpeed(s) }, `${s}x`))),
-      h('span.big.mono', { id: 'run-clock' }, clock(world.t)),
-      h('div.ladder', { id: 'ladder', tip: 'The response ladder.' }, LEVELS.map((name, i) => h('div', { class: i <= a.level && i > 0 ? `on ${i >= 3 ? 'hot' : ''}` : '' }, name))),
-      timers(a),
+      clockEl,
+      ladderEl,
+      timerEl,
       h('span.grow'),
       h('button.danger', { id: 'btn-calloff', tip: 'Everyone runs for the van.', onclick: () => app.confirm('Call it off?', 'Everyone drops everything and runs for the van.', () => world.recordOrder({ type: 'abortAll' }), 'Call it off') }, 'Call off'),
     );
+    updateHud();
+  }
+
+  function updateHud() {
+    const a = world.alert;
+    clockEl.textContent = clock(world.t);
+    if (ladderEl.dataset.level !== String(a.level)) {
+      ladderEl.dataset.level = a.level;
+      clear(ladderEl);
+      put(ladderEl, LEVELS.map((name, i) => h('div', { class: i <= a.level && i > 0 ? `on ${i >= 3 ? 'hot' : ''}` : '' }, name)));
+    }
+    clear(timerEl);
+    put(timerEl, timers(a));
+    takeEl.textContent = money(world.loot.reduce((s, l) => s + (l.taken ? l.value : 0), 0));
+    for (const c of world.crew) {
+      const bar = stressBars.get(c.id);
+      if (!bar) continue;
+      bar.style.width = `${c.stress}%`;
+      bar.style.background = c.stress > 70 ? 'var(--bad)' : c.stress > 40 ? 'var(--warn)' : 'var(--accent)';
+    }
+    const key = leftKey();
+    if (key !== ui.leftKey) renderLeft();
+  }
+
+  function statusOf(c) {
+    if (c.status !== 'active') return c.status;
+    if (c.panic) return 'Frozen';
+    if (c.bolted) return 'Bolting';
+    return c.work ? c.work.label : (c.stepLabel ?? 'Idle');
+  }
+
+  function leftKey() {
+    return [ui.selected, ...world.crew.map((c) => `${statusOf(c)}|${c.posture}|${c.carrying.length}|${c.lane?.name}`)].join(';');
   }
 
   function timers(a) {
@@ -96,20 +136,24 @@ export function executionScreen(app, { op }) {
   }
 
   function renderLeft() {
+    ui.leftKey = leftKey();
     clear(left);
-    put(left, 
+    stressBars.clear();
+    put(
+      left,
       h('div.sec', h('h3', 'Crew')),
       world.crew.map((c) => {
         const m = c.member;
-        const status = c.status === 'active' ? (c.panic ? 'Frozen' : c.bolted ? 'Bolting' : c.work ? c.work.label : c.stepLabel ?? 'Idle') : c.status;
+        const bar = h('div', { style: { width: `${c.stress}%` } });
+        stressBars.set(c.id, bar);
         return h(
           'div.sec',
           h(
             'div.crewcard',
             { class: `${ui.selected === c.id ? 'sel' : ''} ${c.active ? '' : 'out'}`, 'data-crew': c.id, onclick: () => selectCrew(c) },
             h('div.row', h('strong', m.name), h('span.chip.right', ROLES[m.role]?.label ?? m.role)),
-            h('div.dim', status),
-            h('div.bar', { tip: `Stress ${Math.round(c.stress)}. At high stress the nervous freeze, then bolt.` }, h('div', { style: { width: `${c.stress}%`, background: c.stress > 70 ? 'var(--bad)' : c.stress > 40 ? 'var(--warn)' : 'var(--accent)' } })),
+            h('div.dim', statusOf(c)),
+            h('div.bar', { tip: 'Stress. At high stress the nervous freeze, then bolt.' }, bar),
             c.carrying.length > 0 && h('div.gold', c.carrying.map((id) => world.loot[id].label).join(', ')),
           ),
           ui.selected === c.id && c.active && orderButtons(c),
@@ -117,7 +161,6 @@ export function executionScreen(app, { op }) {
       }),
       h('div.sec.dim', 'Click the map to give the selected crew member a live order.'),
     );
-    if (op.solverPlan && op.kind === 'tutorial') left.append(h('div.sec.dim', 'This is the plan you built, running for real.'));
   }
 
   function orderButtons(c) {
@@ -138,13 +181,8 @@ export function executionScreen(app, { op }) {
   }
 
   function renderRight() {
-    const known = world.loot.filter((l) => l.taken);
     clear(right);
-    put(right, 
-      h('div.sec', h('h3', 'Take so far'), h('div.big.gold', money(known.reduce((s, l) => s + l.value, 0)))),
-      h('div.sec', h('h3', 'What is happening')),
-      feed,
-    );
+    put(right, h('div.sec', h('h3', 'Take so far'), takeEl), h('div.sec', h('h3', 'What is happening')), feed);
   }
 
   // Sound and text for everything that happened since the last frame.
@@ -204,14 +242,15 @@ export function executionScreen(app, { op }) {
 
   const center = h('div.col.grow', { style: { gap: 0, minHeight: 0 } }, top, map.el);
   const el = h('div.screen', left, center, right);
-  renderTop();
   renderLeft();
   renderRight();
+  renderTop();
 
   return {
     el,
     world,
     ui,
+    map,
     onEnter: () => map.fit(),
     onResize: () => map.fit(),
     onExit: () => app.audio.setAmbient(false),
@@ -241,9 +280,7 @@ export function executionScreen(app, { op }) {
       ui.hudT -= dt;
       if (ui.hudT <= 0) {
         ui.hudT = HUD_EVERY;
-        renderTop();
-        renderLeft();
-        renderRight();
+        updateHud();
       }
       const alpha = ui.paused ? 1 : Math.min(1, ui.acc / world.dt);
       map.draw({ world, intel: op.intel, live: true, selected: ui.selected, alpha }, now);

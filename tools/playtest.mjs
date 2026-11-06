@@ -164,6 +164,14 @@ try {
   await page.waitForTimeout(1200);
   await page.click('#btn-pause');
   await shot('17-exec-paused');
+  step('Live order by clicking the map');
+  const liveAt = await page.evaluate(() => { const c = window.__qh.s.world.crew[0]; return { f: c.f, x: Math.floor(c.x) + 1, y: Math.floor(c.y) }; });
+  await clickTile(liveAt.f, liveAt.x, liveAt.y);
+  await page.waitForSelector('.ctx');
+  await shot('17b-live-order');
+  await page.click('.ctx button:has-text("Sneak here")');
+  await page.keyboard.press('e');
+  await page.keyboard.press('q');
   await page.click('[data-abort]');
   await page.click('#btn-pause');
   await page.click('[data-speed="4"]');

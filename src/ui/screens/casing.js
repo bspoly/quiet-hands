@@ -9,7 +9,7 @@ import { BUILDING_TYPES, DIFFICULTIES } from '../../data/buildingTypes.js';
 export function casingScreen(app, { op }) {
   const c = app.save.campaign;
   const job = op.job;
-  const map = new MapView(app, op.B);
+  const map = new MapView(app, op.B, { intel: op.intel });
   const side = h('div.sidebar.scroll');
   const floorChoice = { f: op.B.ground };
   const roles = c.crew.map((m) => m.role);

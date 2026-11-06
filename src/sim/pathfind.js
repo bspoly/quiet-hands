@@ -37,7 +37,7 @@ function passable(grid, fl, i, rules) {
     const d = grid.doors[fl.doorAt[i]];
     return !!d && rules.canDoor(d);
   }
-  return t === TILE.VENT && !!rules.vents;
+  return t === TILE.VENT && !!rules.vents && !(rules.closedVent && rules.closedVent(fl, i));
 }
 
 // Returns the path as an array of nodes excluding the start, or null if unreachable.

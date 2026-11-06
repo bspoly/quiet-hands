@@ -230,8 +230,8 @@ export function synthesizePlan(B, entry, roles, loots, style, route = null, grid
   lead.steps.push(S.exit(mode, { cautious }));
   for (const m of others) plan.lanes[m.id].steps.push(S.exit(mode, { cautious }));
 
-  // If things go loud, everybody runs.
-  for (const id of plan.crew) {
+  // If things go loud, everybody runs. A loud plan already is loud, and carries on regardless.
+  for (const id of style === 'loud' ? [] : plan.crew) {
     const lane = plan.lanes[id];
     lane.branches.flee = [S.exit('run', { cautious: false })];
     lane.contingencies.push({ on: 'alarm', branch: 'flee' });
@@ -317,6 +317,26 @@ export function solveLevel(B, { maxEntries = 6, stopWhenSolved = false } = {}) {
   const clean = solutions.filter((s) => s.outcome.clean);
   stats.ms = Date.now() - t0;
   return { solutions, clean, approaches: approachCount(solutions), par: computePar(clean), stats };
+}
+
+// One plan per style through the best entries, for balance testing. Returns { style: [plans] }.
+export function plansByStyle(B, styles = STYLES, maxEntries = 3) {
+  const grid = createGrid(B);
+  const pf = createPathfinder(grid);
+  const threat = buildThreatMap(B);
+  const loot = targetLoot(B);
+  const goal = standNode(grid, loot[0]);
+  const out = {};
+  for (const style of styles) {
+    out[style] = [];
+    for (const { entry, path } of pickEntries(B, grid, pf, threat, goal).slice(0, maxEntries)) {
+      const containers = [B.containers[loot[0].containerId]].filter(Boolean);
+      const roles = crewFor(entry, doorsOnRoute(B, grid, path), containers, style);
+      const synth = synthesizePlan(B, entry, roles, loot.slice(0, 1), style, path, grid);
+      if (synth) out[style].push({ entryKind: entry.kind, roles, ...synth });
+    }
+  }
+  return out;
 }
 
 function approachCount(solutions) {

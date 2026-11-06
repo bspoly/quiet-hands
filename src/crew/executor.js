@@ -126,7 +126,16 @@ export function canPassDoor(world, c, d, autoOpen) {
 
 function rulesFor(world, c, autoOpen) {
   const bulky = c.carrying.some((id) => world.loot[id].size >= 3);
-  return { canDoor: (d) => canPassDoor(world, c, d, autoOpen), vents: !bulky, links: world.links, avoid: world.avoidCost };
+  return { canDoor: (d) => canPassDoor(world, c, d, autoOpen), vents: !bulky, links: world.links, avoid: world.avoidCost, closedVent: (fl, i) => isGratedVent(world, fl, i) };
+}
+
+// An exterior vent has a grate on it until an enter step takes it off.
+function isGratedVent(world, fl, i) {
+  for (const e of world.entries) {
+    if (!e.ventTile || e.opened) continue;
+    if (world.grid.floors[e.f] === fl && e.ventTile.y * world.grid.W + e.ventTile.x === i) return true;
+  }
+  return false;
 }
 
 function goalNodeFor(world, c, step) {
@@ -667,6 +676,7 @@ function openEntry(world, c, e, lane, spec) {
       world.addClue(spec.kind === 'smash' ? 'brokenGlass' : 'cutWindow', e.f, e.x, e.y, spec.kind === 'smash' ? 2 : CUT_NOTICE);
     }
   }
+  // Vents are walked through once the grate is off. Everything else needs a rope or a ladder.
   if (e.ventTile === undefined) world.addLink(outNode, insideNode, LINK_COST);
   c.linkTime = 3;
   lane.linkTime = 3;

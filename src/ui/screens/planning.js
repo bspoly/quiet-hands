@@ -53,7 +53,7 @@ export function planningScreen(app, { op }) {
     tab: 'step',
     placing: false,
   };
-  const map = new MapView(app, op.B, { onTile: tileClicked });
+  const map = new MapView(app, op.B, { onTile: tileClicked, intel: op.intel });
   const left = h('div.sidebar.left.scroll');
   const right = h('div.sidebar');
   const timeline = h('div.timeline');

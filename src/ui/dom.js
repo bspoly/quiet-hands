@@ -75,7 +75,16 @@ export function initTooltips() {
     place(e);
   });
   document.addEventListener('mousemove', (e) => {
-    if (current) place(e);
+    if (!current) return;
+    // The map changes its tip as the pointer moves over it.
+    const text = current.dataset.tip;
+    if (!text) {
+      tip.hidden = true;
+      return;
+    }
+    tip.textContent = text;
+    tip.hidden = false;
+    place(e);
   });
   // An element removed under the pointer must not leave its tip behind.
   document.addEventListener('click', () => {

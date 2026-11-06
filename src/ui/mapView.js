@@ -2,13 +2,15 @@
 // tile clicks back. Dragging pans; the wheel zooms; a click that did not drag is a tile click.
 import { h } from './dom.js';
 import { Renderer } from '../render/renderer.js';
+import { describeTile } from './mapActions.js';
 
 const DRAG_SLOP = 5;
 
 export class MapView {
-  constructor(app, B, { onTile, onHover } = {}) {
+  constructor(app, B, { onTile, intel } = {}) {
     this.app = app;
     this.B = B;
+    this.intel = intel;
     this.canvas = h('canvas');
     this.renderer = new Renderer(this.canvas);
     this.renderer.setPalette(app.settings.palette);
@@ -17,7 +19,6 @@ export class MapView {
     this.floorBox = h('div.floors');
     this.el = h('div.mapwrap', this.canvas, this.floorBox);
     this.onTile = onTile;
-    this.onHover = onHover;
     this.buildFloors();
     this.bindInput();
   }
@@ -59,9 +60,9 @@ export class MapView {
           down.y = e.clientY;
           this.userMoved = true;
         }
-      } else if (this.onHover) {
+      } else {
         const t = this.renderer.screenToTile(e.clientX, e.clientY);
-        this.onHover(Math.floor(t.x), Math.floor(t.y), e);
+        c.dataset.tip = describeTile(this.B, this.intel ?? null, this.floor, Math.floor(t.x), Math.floor(t.y));
       }
     });
     c.addEventListener('pointerup', (e) => {
