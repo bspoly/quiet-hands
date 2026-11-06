@@ -12,7 +12,7 @@ export function generateLevel(params, { retries = T.generatorRetries } = {}) {
   const tried = [];
   let best = null;
   for (let a = 0; a < retries; a++) {
-    const density = Math.max(MIN_DENSITY, 1 - THIN_STEP * Math.floor(a / 2));
+    const density = Math.max(MIN_DENSITY, Math.min(params.maxDensity ?? 1, 1 - THIN_STEP * Math.floor(a / 2)));
     const seed = a === 0 ? params.seed : `${params.seed}~${a}`;
     const B = generateBuilding({ ...params, seed, tuning: { guardDensity: density, cameraDensity: density } });
     const res = solveLevel(B, { stopWhenSolved: true });

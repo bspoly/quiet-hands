@@ -53,15 +53,42 @@ export function createRun(B, members, rawPlan, opts = {}) {
     applyOrder(world, o);
     return o;
   };
+  if (opts.believed) applyBelief(world, opts.believed);
   for (const c of crew) {
     const lane = plan.lanes[c.id];
     if (lane) installLane(c, lane);
+    if (lane?.start && opts.freePlacement) {
+      c.f = lane.start.f;
+      c.x = lane.start.x + 0.5;
+      c.y = lane.start.y + 0.5;
+    }
     if (c.member.role === 'inside') {
       c.disguised = true;
       world.teamCard = Math.max(world.teamCard, 1);
     }
   }
   return world;
+}
+
+// The building as the crew believes it to be: anything intel has not found is switched off.
+// Ghost previews and stress tests run against this, so planning cannot leak what is hidden.
+function applyBelief(world, intel) {
+  for (const g of world.guards) {
+    if ((intel.guards[g.id] ?? 0) >= 1) continue;
+    g.unknown = true;
+    g.disabled = { kind: 'unknown', until: null, by: null };
+    g.state = 'disabled';
+    g.path = null;
+    g.radioNext = undefined;
+  }
+  const cams = new Set(intel.cameras);
+  for (const cam of world.cameras) {
+    if (cams.has(cam.id)) continue;
+    cam.unknown = true;
+    cam.state = 'off';
+  }
+  const sensors = new Set(intel.sensors);
+  for (const s of world.sensors) if (!sensors.has(s.id)) s.armed = false;
 }
 
 export function applyOrder(world, order) {

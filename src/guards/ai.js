@@ -328,7 +328,7 @@ function arrived(world, g) {
   const stim = g.stim;
   if (!stim) return;
   const down = world.guards.find(
-    (o) => o.disabled && o.f === g.f && Math.hypot(o.x - g.x, o.y - g.y) <= 2.5 && !o.freedBy,
+    (o) => o.disabled && !o.unknown && o.f === g.f && Math.hypot(o.x - g.x, o.y - g.y) <= 2.5 && !o.freedBy,
   );
   if (down) {
     down.freedBy = g.id;

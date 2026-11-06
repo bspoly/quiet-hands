@@ -44,7 +44,7 @@ export function reachableTiles(B) {
 export function validateBuilding(B) {
   const errors = [];
   if (B.missing && B.missing.length) errors.push(`missing rooms: ${B.missing.join(',')}`);
-  if (!B.placedTarget) errors.push('no target loot placed');
+  if (!B.placedTarget || !B.loot.some((l) => l.target)) errors.push('no target loot placed');
   if (B.securityRoom < 0) errors.push('no security room');
   if (!B.entries.length) errors.push('no entries');
 

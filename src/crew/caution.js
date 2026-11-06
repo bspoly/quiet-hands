@@ -6,7 +6,8 @@ import { sightStrength } from '../perception/vision.js';
 import { cameraDirAt, cameraLive } from '../security/cameras.js';
 import { laserOn } from '../security/sensors.js';
 import { decodeNode } from '../sim/pathfind.js';
-import { WALKABLE } from '../buildings/tiles.js';
+import { WALKABLE, TILE } from '../buildings/tiles.js';
+import { isLocked } from './actions.js';
 
 const LOOKAHEAD = [0, 1, 2, 3.5, 5];
 // Long enough to cross one laser tile at a sneak.
@@ -119,8 +120,16 @@ export function nearestHiddenTile(world, c, maxSteps = 6) {
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const i = ny * W + nx;
-        if (seen.has(i) || !WALKABLE[fl.tiles[i]]) continue;
+        if (seen.has(i)) continue;
+        // A door the crew can already walk through is a way out of sight: search on through
+        // it, though nobody hides standing in the doorway.
+        const door = fl.tiles[i] === TILE.DOOR ? grid.doors[fl.doorAt[i]] : null;
+        if (door ? !(door.open || door.destroyed || !isLocked(door)) : !WALKABLE[fl.tiles[i]]) continue;
         seen.add(i);
+        if (door) {
+          next.push([nx, ny]);
+          continue;
+        }
         const node = c.f * W * H + i;
         if (world.avoidCost && world.avoidCost(node) > 0) continue;
         if (!tileExposed(world, c, c.f, nx, ny) && !onLaserCell(world, c.f, i)) return node;

@@ -709,6 +709,8 @@ export function crewStep(world, c, dt) {
     lane.blocks = 0;
     lane.entered = false;
     lane.atOut = false;
+    c.stepId = step.id;
+    world.log('step', { actor: c.id, step: step.id, kind: step.kind, label: c.stepLabel });
   }
   switch (step.kind) {
     case 'wait':

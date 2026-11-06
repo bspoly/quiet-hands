@@ -49,7 +49,7 @@ export function updateCameras(world, dt) {
     }
     cam.dirNow = cameraDirAt(cam, world.t);
     if (!cameraLive(world, cam)) {
-      if (cam.state !== 'looped' && !world.powerOut) {
+      if (cam.state !== 'looped' && !world.powerOut && !cam.unknown) {
         cam.darkSince ??= world.t;
         if (watching && !cam.reported && world.t - cam.darkSince >= tun.cameraDarkNotice) {
           cam.reported = true;

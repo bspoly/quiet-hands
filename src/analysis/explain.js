@@ -96,7 +96,7 @@ export function firstCause(world) {
   const m = world.crew.find((c) => c.id === member);
   const step = e.step ?? m?.stepLabel ?? null;
   const key = causeKey(e);
-  return { key, text: causeText(e), t: e.t, member, step, f: e.f, x: e.x, y: e.y };
+  return { key, text: causeText(e), t: e.t, member, step, stepId: e.stepId ?? m?.stepId ?? null, f: e.f, x: e.x, y: e.y };
 }
 
 function causeKey(e) {

@@ -110,6 +110,14 @@ function cleanStep(raw, B, warn) {
   return s;
 }
 
+// New steps must never reuse an id from a plan that was just loaded.
+function reserveIds(list) {
+  for (const s of list) {
+    const n = Number(/^s(\d+)$/.exec(s.id)?.[1]);
+    if (n >= nextId) nextId = n + 1;
+  }
+}
+
 function cleanSteps(list, B, warn) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -139,6 +147,8 @@ export function sanitizePlan(plan, B, members) {
       else warn('Dropped a contingency with no matching branch.');
     }
     lanes[id] = { steps: cleanSteps(raw.steps, B, warn), branches, contingencies };
+    if (raw.start && validTile(B, raw.start.f, raw.start.x, raw.start.y)) lanes[id].start = { f: raw.start.f, x: raw.start.x, y: raw.start.y };
+    for (const list of [lanes[id].steps, ...Object.values(branches)]) reserveIds(list);
   }
   return { plan: { version: PLAN_VERSION, level: plan?.level ?? null, crew: [...ids], lanes }, warnings };
 }

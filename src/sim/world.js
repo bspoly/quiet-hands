@@ -149,15 +149,16 @@ export class World {
   recordDetection(g, c, s, instant) {
     this.stats.detections++;
     const light = this.grid.floors[c.f].light[Math.floor(c.y) * this.grid.W + Math.floor(c.x)];
-    const d = { t: this.t, by: 'guard', guard: g.id, guardType: g.type, crew: c.id, f: c.f, x: c.x, y: c.y, dist: s.dist, focused: s.focused, instant, posture: c.posture, light, step: c.stepLabel ?? null };
+    const d = { t: this.t, by: 'guard', guard: g.id, guardType: g.type, crew: c.id, f: c.f, x: c.x, y: c.y, dist: s.dist, focused: s.focused, instant, posture: c.posture, light, step: c.stepLabel ?? null, stepId: c.stepId ?? null };
     this.detections.push(d);
     this.log('spotted', d);
   }
 
   recordCameraDetection(cam, c) {
     this.stats.detections++;
-    const d = { t: this.t, by: 'camera', camera: cam.id, crew: c.id, f: c.f, x: c.x, y: c.y, posture: c.posture, step: c.stepLabel ?? null };
+    const d = { t: this.t, by: 'camera', camera: cam.id, crew: c.id, f: c.f, x: c.x, y: c.y, posture: c.posture, step: c.stepLabel ?? null, stepId: c.stepId ?? null };
     this.detections.push(d);
+    this.log('spotted', d);
   }
 
   raiseLevel(level, reason, actor, where) {
