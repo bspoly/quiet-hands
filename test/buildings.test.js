@@ -11,7 +11,14 @@ import { TILE, idx, WALKABLE } from '../src/buildings/tiles.js';
 const digest = (B) => {
   let h = 0;
   for (const fl of B.floors) for (const v of fl.tiles) h = (Math.imul(h, 31) + v) | 0;
-  return [h, B.rooms.length, B.doors.length, B.guards.length, B.cameras.length, B.loot.map((l) => l.value).join()].join('|');
+  return [
+    h,
+    B.rooms.length,
+    B.doors.length,
+    B.guards.length,
+    B.cameras.length,
+    B.loot.map((l) => l.value).join(),
+  ].join('|');
 };
 
 for (const type of BUILDING_TYPE_IDS) {
@@ -20,7 +27,10 @@ for (const type of BUILDING_TYPE_IDS) {
       for (let s = 0; s < 6; s++) {
         const B = generateBuilding({ seed: `t${s}`, type, difficulty });
         assert.deepEqual(validateBuilding(B), []);
-        assert.ok(B.loot.some((l) => l.target), 'has target loot');
+        assert.ok(
+          B.loot.some((l) => l.target),
+          'has target loot',
+        );
         assert.ok(B.guards.length >= 1, 'has guards');
       }
     }
@@ -29,7 +39,10 @@ for (const type of BUILDING_TYPE_IDS) {
 
 test('generation is deterministic per seed', () => {
   for (const type of BUILDING_TYPE_IDS) {
-    assert.equal(digest(generateBuilding({ seed: 'same', type })), digest(generateBuilding({ seed: 'same', type })));
+    assert.equal(
+      digest(generateBuilding({ seed: 'same', type })),
+      digest(generateBuilding({ seed: 'same', type })),
+    );
   }
   assert.notEqual(digest(generateBuilding({ seed: 'a' })), digest(generateBuilding({ seed: 'b' })));
 });
@@ -69,7 +82,10 @@ test('door logic: a locked door needs the right capability', () => {
   assert.equal(lockMethod({ type: 'pin', level: 3 }, noCaps()), null);
   assert.equal(lockMethod({ type: 'pin', level: 3 }, { ...noCaps(), pick: 3 }), 'pick');
   assert.equal(lockMethod({ type: 'pin', level: 3 }, { ...noCaps(), pick: 2 }), null);
-  assert.equal(lockMethod({ type: 'pin', level: 3, keyId: 'ring' }, { ...noCaps(), keys: new Set(['ring']) }), 'key');
+  assert.equal(
+    lockMethod({ type: 'pin', level: 3, keyId: 'ring' }, { ...noCaps(), keys: new Set(['ring']) }),
+    'key',
+  );
   assert.equal(lockMethod({ type: 'keycard', level: 2 }, { ...noCaps(), keycard: 2 }), 'keycard');
   assert.equal(lockMethod({ type: 'keycard', level: 2 }, { ...noCaps(), hack: 3 }), 'hack');
   assert.equal(lockMethod({ type: 'biometric', level: 4 }, { ...noCaps(), pick: 5, keycard: 3 }), null);
@@ -104,7 +120,10 @@ test('containers and guards start on sensible tiles', () => {
 test('modifiers change the problem, not only the numbers', () => {
   const seed = 'mods';
   const reno = generateBuilding({ seed, type: 'bank', modifiers: ['renovation'] });
-  assert.ok(reno.windows.some((w) => w.state === 'open'), 'renovation opens a window');
+  assert.ok(
+    reno.windows.some((w) => w.state === 'open'),
+    'renovation opens a window',
+  );
   assert.ok(reno.staleBlueprints);
   const outage = generateBuilding({ seed, type: 'bank', modifiers: ['powerOutage'] });
   assert.ok(outage.schedule.outage.at > 0);

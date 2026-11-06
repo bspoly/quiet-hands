@@ -14,7 +14,12 @@ export class MapView {
     this.canvas = h('canvas');
     this.renderer = new Renderer(this.canvas);
     this.renderer.setPalette(app.settings.palette);
-    this.renderer.opts = { showCones: app.settings.showCones, showNoise: app.settings.showNoise, showAllGuards: app.settings.showAllGuards, reducedMotion: app.settings.reducedMotion };
+    this.renderer.opts = {
+      showCones: app.settings.showCones,
+      showNoise: app.settings.showNoise,
+      showAllGuards: app.settings.showAllGuards,
+      reducedMotion: app.settings.reducedMotion,
+    };
     this.renderer.setBuilding(B);
     this.floorBox = h('div.floors');
     this.el = h('div.mapwrap', this.canvas, this.floorBox);
@@ -38,7 +43,16 @@ export class MapView {
     for (let f = this.B.floors.length - 1; f >= 0; f--) {
       const z = this.B.floors[f].z;
       const label = z === 0 ? 'G' : z < 0 ? `B${-z}` : String(z);
-      this.floorBox.append(h(`button.small${f === this.floor ? '.active' : ''}`, { onclick: () => this.setFloor(f), tip: z === 0 ? 'Ground floor' : z < 0 ? 'Basement' : `Floor ${z}` }, label));
+      this.floorBox.append(
+        h(
+          `button.small${f === this.floor ? '.active' : ''}`,
+          {
+            onclick: () => this.setFloor(f),
+            tip: z === 0 ? 'Ground floor' : z < 0 ? 'Basement' : `Floor ${z}`,
+          },
+          label,
+        ),
+      );
     }
   }
 
@@ -62,7 +76,13 @@ export class MapView {
         }
       } else {
         const t = this.renderer.screenToTile(e.clientX, e.clientY);
-        c.dataset.tip = describeTile(this.B, this.intel ?? null, this.floor, Math.floor(t.x), Math.floor(t.y));
+        c.dataset.tip = describeTile(
+          this.B,
+          this.intel ?? null,
+          this.floor,
+          Math.floor(t.x),
+          Math.floor(t.y),
+        );
       }
     });
     c.addEventListener('pointerup', (e) => {

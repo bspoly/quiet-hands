@@ -24,7 +24,8 @@ export function createRun(B, members, rawPlan, opts = {}) {
     crew,
     crewStep,
     preStep(w) {
-      while (nextOrder < orders.length && orders[nextOrder].tick <= w.tick) applyOrder(w, orders[nextOrder++]);
+      while (nextOrder < orders.length && orders[nextOrder].tick <= w.tick)
+        applyOrder(w, orders[nextOrder++]);
     },
     checkOutcome(w) {
       if (w.crew.every((c) => !c.active)) return finish(w, 'all out');
@@ -91,7 +92,7 @@ function applyBelief(world, intel) {
   for (const s of world.sensors) if (!sensors.has(s.id)) s.armed = false;
 }
 
-export function applyOrder(world, order) {
+function applyOrder(world, order) {
   const c = world.crew.find((m) => m.id === order.member);
   world.log('order', { order: order.type, member: order.member });
   if (order.type === 'abortAll') {
@@ -127,10 +128,12 @@ export function applyOrder(world, order) {
 
 // Getting away. A clean exit is free; once police are on scene the driver's skill decides how
 // much loot survives the chase. Deterministic: skill against pressure, no dice.
-export function getawayResult(world) {
+function getawayResult(world) {
   const a = world.alert;
   if (!a.policeHere) return { chased: false, lostFraction: 0 };
-  const driver = world.crew.filter((c) => c.status === 'escaped').reduce((m, c) => Math.max(m, c.member.stats.drive), 1);
+  const driver = world.crew
+    .filter((c) => c.status === 'escaped')
+    .reduce((m, c) => Math.max(m, c.member.stats.drive), 1);
   const pressure = world.tun.policeUnits * GETAWAY_POLICE_SCALE + (world.t - a.policeAt) / 300;
   return { chased: true, lostFraction: Math.max(0, Math.min(0.8, pressure - driver * 0.14)) };
 }
@@ -153,7 +156,13 @@ function finish(world, reason) {
   else if (escaped.length && lootItems.length) result = 'partial';
   else if (escaped.length) result = 'escaped';
   const s = world.stats;
-  const ghost = result === 'success' && s.detections === 0 && s.alarms === 0 && s.kos === 0 && s.footage === 0 && !s.policeCalled;
+  const ghost =
+    result === 'success' &&
+    s.detections === 0 &&
+    s.alarms === 0 &&
+    s.kos === 0 &&
+    s.footage === 0 &&
+    !s.policeCalled;
   const clean = result === 'success' && s.alarms === 0 && !s.policeCalled && s.detections === 0;
   world.outcome = {
     result,

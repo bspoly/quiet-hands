@@ -31,7 +31,12 @@ function perturbation(i, seed, B, intelErrorRate) {
   return { guardTiming, tuning, variation: `stress${i}` };
 }
 
-export function createStressState(B, members, plan, { runs = T.stressRuns, seed = 'stress', intelErrorRate = T.intelErrorRate, runOptions = {} } = {}) {
+export function createStressState(
+  B,
+  members,
+  plan,
+  { runs = T.stressRuns, seed = 'stress', intelErrorRate = T.intelErrorRate, runOptions = {} } = {},
+) {
   return {
     B,
     members,
@@ -63,7 +68,11 @@ export function createStressState(B, members, plan, { runs = T.stressRuns, seed 
 export function stressOneRun(state, i = state.done) {
   const { B, members, plan, tally: tl } = state;
   const p = perturbation(i, state.seed, B, state.intelErrorRate);
-  const world = createRun(B, members, plan, { ...state.runOptions, ...p, tuning: { ...state.runOptions.tuning, ...p.tuning } });
+  const world = createRun(B, members, plan, {
+    ...state.runOptions,
+    ...p,
+    tuning: { ...state.runOptions.tuning, ...p.tuning },
+  });
   const out = runToEnd(world);
   state.done++;
   if (out.result === 'success') tl.success++;
@@ -80,7 +89,13 @@ export function stressOneRun(state, i = state.done) {
   if (!out.clean) {
     const cause = firstCause(world);
     if (cause) {
-      tl.causes[cause.key] ??= { key: cause.key, text: cause.text, count: 0, step: cause.step, member: cause.member };
+      tl.causes[cause.key] ??= {
+        key: cause.key,
+        text: cause.text,
+        count: 0,
+        step: cause.step,
+        member: cause.member,
+      };
       tl.causes[cause.key].count++;
       if (cause.step) {
         const k = `${cause.member ?? '?'}|${cause.stepId ?? ''}|${cause.step}`;
@@ -96,7 +111,18 @@ export function stressOneRun(state, i = state.done) {
 // Fold a worker's tally into a state. Counts simply add, so order does not matter.
 export function mergeTally(state, tally, done) {
   const tl = state.tally;
-  for (const k of ['success', 'partial', 'failed', 'clean', 'ghost', 'totalTime', 'totalValue', 'alarms', 'police']) tl[k] += tally[k];
+  for (const k of [
+    'success',
+    'partial',
+    'failed',
+    'clean',
+    'ghost',
+    'totalTime',
+    'totalValue',
+    'alarms',
+    'police',
+  ])
+    tl[k] += tally[k];
   for (const [id, n] of Object.entries(tally.memberCaught)) tl.memberCaught[id] += n;
   for (const [id, n] of Object.entries(tally.memberSpotted)) tl.memberSpotted[id] += n;
   for (const [k, c] of Object.entries(tally.causes)) {
@@ -125,7 +151,9 @@ export function stressReport(state) {
     caughtRate: tl.memberCaught[m.id] / n,
     spottedRate: tl.memberSpotted[m.id] / n,
   }));
-  const risk = members.slice().sort((a, b) => b.caughtRate + b.spottedRate * 0.5 - (a.caughtRate + a.spottedRate * 0.5));
+  const risk = members
+    .slice()
+    .sort((a, b) => b.caughtRate + b.spottedRate * 0.5 - (a.caughtRate + a.spottedRate * 0.5));
   const steps = Object.entries(tl.stepFails)
     .map(([k, count]) => {
       const [member, stepId, step] = k.split('|');

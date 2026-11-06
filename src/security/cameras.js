@@ -18,7 +18,15 @@ export function createCameraRuntime(spec, world) {
     loopUntil: null,
     offUntil: null,
     cluesSeen: new Set(),
-    view: { x: spec.x + 0.5, y: spec.y + 0.5, dir: spec.dir, range: world.tun.cameraRange, focusFov: world.tun.cameraFov, peripheralFov: world.tun.cameraFov, torch: false },
+    view: {
+      x: spec.x + 0.5,
+      y: spec.y + 0.5,
+      dir: spec.dir,
+      range: world.tun.cameraRange,
+      focusFov: world.tun.cameraFov,
+      peripheralFov: world.tun.cameraFov,
+      torch: false,
+    },
   };
 }
 
@@ -77,7 +85,14 @@ export function updateCameras(world, dt) {
       if (cam.aware[i] >= 1 && !cam.flagged.has(c.id)) {
         cam.flagged.add(c.id);
         world.stats.footage++;
-        world.log('cameraSpotted', { actor: cam.id, target: c.id, f: c.f, x: c.x, y: c.y, watched: watching });
+        world.log('cameraSpotted', {
+          actor: cam.id,
+          target: c.id,
+          f: c.f,
+          x: c.x,
+          y: c.y,
+          watched: watching,
+        });
         if (watching) {
           world.recordCameraDetection(cam, c);
           raiseLevel(world, 2, 'camera', cam.id, c);

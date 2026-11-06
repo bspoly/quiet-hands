@@ -2,7 +2,6 @@
 // security, and costs days, money or heat. Intel can be stale or wrong: the player plans
 // against what they believe, and the building does what it actually does.
 import { createRng } from '../sim/rng.js';
-import { OUTSIDE, reachableRooms, noCaps } from '../buildings/graph.js';
 
 export const INTEL_SOURCES = {
   street: {
@@ -60,10 +59,32 @@ export const INTEL_SOURCES = {
 export const INTEL_IDS = Object.keys(INTEL_SOURCES);
 
 // Chance per item that what a source tells you is wrong.
-const WRONG_CHANCE = { bribe: 0.25, windows: 0.2, blueprints: 0, feeds: 0.05, surveillance: 0.05, inside: 0.1, street: 0 };
+const WRONG_CHANCE = {
+  bribe: 0.25,
+  windows: 0.2,
+  blueprints: 0,
+  feeds: 0.05,
+  surveillance: 0.05,
+  inside: 0.1,
+  street: 0,
+};
 
 export function createIntel() {
-  return { rooms: [], guards: {}, cameras: [], sensors: [], locks: {}, loot: [], schedule: false, exterior: false, used: {}, wrongLocks: {}, staleGuards: [], staleLayout: false, notes: [] };
+  return {
+    rooms: [],
+    guards: {},
+    cameras: [],
+    sensors: [],
+    locks: {},
+    loot: [],
+    schedule: false,
+    exterior: false,
+    used: {},
+    wrongLocks: {},
+    staleGuards: [],
+    staleLayout: false,
+    notes: [],
+  };
 }
 
 // Everything known: used by sandbox and daily modes, and by tests.
@@ -93,7 +114,8 @@ function guardsInRooms(B, roomIds) {
 export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = [], floor = null } = {}) {
   const src = INTEL_SOURCES[sourceId];
   if (!src) return { ok: false, reason: 'Unknown source.' };
-  if (src.needsRole && !crewRoles.includes(src.needsRole)) return { ok: false, reason: `Needs a ${src.needsRole} on the crew.` };
+  if (src.needsRole && !crewRoles.includes(src.needsRole))
+    return { ok: false, reason: `Needs a ${src.needsRole} on the crew.` };
   const count = (intel.used[sourceId] = (intel.used[sourceId] ?? 0) + 1);
   const rng = createRng(`${seed}/${sourceId}/${count}`);
   const wrong = () => rng.chance(WRONG_CHANCE[sourceId] ?? 0);
@@ -106,7 +128,10 @@ export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = []
       const seen = B.windows.filter((w) => w.f === B.ground && !w.barred).map((w) => w.room);
       const outer = B.doors.filter((d) => d.exterior);
       addAll(intel.rooms, seen);
-      addAll(intel.rooms, outer.flatMap((d) => d.rooms.filter((r) => r >= 0)));
+      addAll(
+        intel.rooms,
+        outer.flatMap((d) => d.rooms.filter((r) => r >= 0)),
+      );
       for (const d of outer) intel.locks[d.id] = true;
       notes.push(`Counted ${outer.length} ways in on foot and ${B.windows.length} windows.`);
       break;
@@ -126,7 +151,10 @@ export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = []
       break;
     }
     case 'blueprints': {
-      addAll(intel.rooms, B.rooms.map((r) => r.id));
+      addAll(
+        intel.rooms,
+        B.rooms.map((r) => r.id),
+      );
       if (B.staleBlueprints) {
         intel.staleLayout = true;
         notes.push('The blueprints predate the renovation. Some of this will be wrong.');
@@ -146,12 +174,18 @@ export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = []
           }
         }
       }
-      addAll(intel.loot, B.loot.filter((l) => l.f === targetFloor).map((l) => l.id));
+      addAll(
+        intel.loot,
+        B.loot.filter((l) => l.f === targetFloor).map((l) => l.id),
+      );
       notes.push(`Floor ${B.floors[targetFloor].z} described in detail.`);
       break;
     }
     case 'feeds': {
-      addAll(intel.cameras, B.cameras.map((c) => c.id));
+      addAll(
+        intel.cameras,
+        B.cameras.map((c) => c.id),
+      );
       const roomsSeen = [...new Set(B.cameras.map((c) => c.room))];
       addAll(intel.rooms, roomsSeen);
       for (const g of guardsInRooms(B, roomsSeen)) intel.guards[g.id] = Math.max(intel.guards[g.id] ?? 0, 2);
@@ -162,8 +196,14 @@ export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = []
       intel.schedule = true;
       const target = B.rooms.find((r) => r.target);
       if (target) addAll(intel.rooms, [target.id]);
-      addAll(intel.sensors, B.sensors.map((s) => s.id));
-      addAll(intel.loot, B.loot.filter((l) => l.target).map((l) => l.id));
+      addAll(
+        intel.sensors,
+        B.sensors.map((s) => s.id),
+      );
+      addAll(
+        intel.loot,
+        B.loot.filter((l) => l.target).map((l) => l.id),
+      );
       const monitor = B.guards.find((g) => g.monitor);
       if (monitor) intel.guards[monitor.id] = 2;
       notes.push('You have the shift pattern, and the sensors around the score.');
@@ -198,12 +238,8 @@ export function intelCoverage(B, intel) {
 // guards count against you, so casing pays off in the numbers.
 export function intelErrorRate(B, intel, base) {
   const unknown = 1 - Object.values(intel.guards).filter((v) => v >= 2).length / Math.max(1, B.guards.length);
-  return Math.min(0.9, base + unknown * 0.5 + (intel.staleGuards.length / Math.max(1, B.guards.length)) * 0.5);
-}
-
-// Rooms visible with no capabilities at all, always known to be public.
-export function publicRooms(B) {
-  const reach = reachableRooms(B, noCaps());
-  reach.delete(OUTSIDE);
-  return [...reach];
+  return Math.min(
+    0.9,
+    base + unknown * 0.5 + (intel.staleGuards.length / Math.max(1, B.guards.length)) * 0.5,
+  );
 }

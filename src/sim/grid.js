@@ -1,6 +1,6 @@
 // Runtime grid: the building's static tiles plus derived arrays that change during a run
 // (doors opening, smoke, windows cut). Perception and pathfinding read only from here.
-import { TILE, OPAQUE, idx } from '../buildings/tiles.js';
+import { OPAQUE, idx } from '../buildings/tiles.js';
 
 export function createGrid(B) {
   const W = B.W;
@@ -45,16 +45,4 @@ export function addSmoke(grid, f, tiles, delta) {
     const closedDoor = d ? !d.open : false;
     fl.opaque[i] = fl.smoke[i] > 0 || closedDoor || OPAQUE[fl.tiles[i]] ? 1 : 0;
   }
-}
-
-export function inBounds(grid, x, y) {
-  return x >= 0 && y >= 0 && x < grid.W && y < grid.H;
-}
-
-export function tileAt(grid, f, x, y) {
-  return grid.floors[f].tiles[idx(grid.W, x, y)];
-}
-
-export function isCover(t) {
-  return t === TILE.COVER;
 }

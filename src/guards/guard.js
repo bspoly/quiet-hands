@@ -81,7 +81,15 @@ export function createGuard(spec, world, crewCount) {
     repathT: 0,
     shareT: 0,
     rng,
-    view: { x: 0, y: 0, dir: 0, range: world.tun.visionRange * def.vision, focusFov: world.tun.fovFocused, peripheralFov: world.tun.fovPeripheral, torch: def.torch },
+    view: {
+      x: 0,
+      y: 0,
+      dir: 0,
+      range: world.tun.visionRange * def.vision,
+      focusFov: world.tun.fovFocused,
+      peripheralFov: world.tun.fovPeripheral,
+      torch: def.torch,
+    },
   };
   return g;
 }

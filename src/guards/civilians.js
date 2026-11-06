@@ -41,7 +41,15 @@ export function createCivilian(spec, world) {
     callAt: null,
     disabled: null,
     rng,
-    view: { x: 0, y: 0, dir: 0, range: SIGHT_RANGE * def.vision, focusFov: 1.4, peripheralFov: 2.4, torch: false },
+    view: {
+      x: 0,
+      y: 0,
+      dir: 0,
+      range: SIGHT_RANGE * def.vision,
+      focusFov: 1.4,
+      peripheralFov: 2.4,
+      torch: false,
+    },
   };
 }
 

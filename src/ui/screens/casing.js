@@ -37,33 +37,89 @@ export function casingScreen(app, { op }) {
   const render = () => {
     clear(side);
     const cov = intelCoverage(op.B, op.intel);
-    put(side, 
+    put(
+      side,
       h(
         'div.sec',
         h('h2', job.name),
         h('div.dim', `${BUILDING_TYPES[job.type].label}, ${DIFFICULTIES[job.difficulty].label}`),
         job.modifiers.map((m) => h('div.warn', { tip: MODIFIERS[m].desc }, MODIFIERS[m].label)),
-        h('div.row', h('span.chip', `Day ${c.day}`), h('span.chip', { class: job.deadline - c.day <= 2 ? 'warn' : '' }, `${job.deadline - c.day} days left`), h('span.gold', money(c.funds)), h('span.chip', `Heat ${Math.round(c.heat)}`)),
+        h(
+          'div.row',
+          h('span.chip', `Day ${c.day}`),
+          h(
+            'span.chip',
+            { class: job.deadline - c.day <= 2 ? 'warn' : '' },
+            `${job.deadline - c.day} days left`,
+          ),
+          h('span.gold', money(c.funds)),
+          h('span.chip', `Heat ${Math.round(c.heat)}`),
+        ),
         h('div', 'Intel: ', h('strong', { id: 'coverage' }, pct(cov))),
         h('div.bar', h('div', { style: { width: `${cov * 100}%` } })),
       ),
       h(
         'div.sec',
         h('h3', 'Gather intel'),
-        h('label', 'Floor for floor-based sources ', selectEl(op.B.floors.map((fl, i) => [i, fl.z === 0 ? 'Ground' : fl.z < 0 ? `Basement ${-fl.z}` : `Floor ${fl.z}`]), floorChoice.f, (v) => (floorChoice.f = +v))),
+        h(
+          'label',
+          'Floor for floor-based sources ',
+          selectEl(
+            op.B.floors.map((fl, i) => [
+              i,
+              fl.z === 0 ? 'Ground' : fl.z < 0 ? `Basement ${-fl.z}` : `Floor ${fl.z}`,
+            ]),
+            floorChoice.f,
+            (v) => (floorChoice.f = +v),
+          ),
+        ),
         h(
           'div.col',
           { style: { marginTop: '8px' } },
           INTEL_IDS.map((id) => {
             const s = INTEL_SOURCES[id];
-            const cost = [s.days && `${s.days} day${s.days > 1 ? 's' : ''}`, s.money && money(s.money), s.heat && `heat +${s.heat}`].filter(Boolean).join(', ');
+            const cost = [
+              s.days && `${s.days} day${s.days > 1 ? 's' : ''}`,
+              s.money && money(s.money),
+              s.heat && `heat +${s.heat}`,
+            ]
+              .filter(Boolean)
+              .join(', ');
             const missing = s.needsRole && !roles.includes(s.needsRole);
-            return h('button', { id: `intel-${id}`, tip: s.desc + (missing ? ` You have no ${s.needsRole}.` : ''), disabled: missing, style: { textAlign: 'left' }, onclick: () => useSource(id) }, h('div', s.label), h('div.dim', cost || 'free'), op.intel.used[id] ? h('span.chip.good', `done ${op.intel.used[id]}x`) : null);
+            return h(
+              'button',
+              {
+                id: `intel-${id}`,
+                tip: s.desc + (missing ? ` You have no ${s.needsRole}.` : ''),
+                disabled: missing,
+                style: { textAlign: 'left' },
+                onclick: () => useSource(id),
+              },
+              h('div', s.label),
+              h('div.dim', cost || 'free'),
+              op.intel.used[id] ? h('span.chip.good', `done ${op.intel.used[id]}x`) : null,
+            );
           }),
         ),
       ),
-      h('div.sec', h('h3', 'What you have learned'), op.intel.notes.slice(-8).map((n) => h('div.dim', n)), op.intel.notes.length === 0 && h('div.dim', 'Nothing yet. Everything dark on the map is unknown.')),
-      h('div.sec', h('div.row', h('button.primary', { id: 'btn-to-plan', onclick: () => app.go('planning', { op }) }, 'Start planning'), h('button', { onclick: leave }, 'Back to safehouse'))),
+      h(
+        'div.sec',
+        h('h3', 'What you have learned'),
+        op.intel.notes.slice(-8).map((n) => h('div.dim', n)),
+        op.intel.notes.length === 0 && h('div.dim', 'Nothing yet. Everything dark on the map is unknown.'),
+      ),
+      h(
+        'div.sec',
+        h(
+          'div.row',
+          h(
+            'button.primary',
+            { id: 'btn-to-plan', onclick: () => app.go('planning', { op }) },
+            'Start planning',
+          ),
+          h('button', { onclick: leave }, 'Back to safehouse'),
+        ),
+      ),
     );
   };
   render();

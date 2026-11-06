@@ -52,25 +52,61 @@ export function addExterior(rng, L, opts) {
     const p = sideTile(lobby, 'south', fp, t);
     const d = makeDoor(doors, ground, p.x, p.y, lobby.id, -1, { exterior: true, role: 'front' });
     doors.push(d);
-    addEntry({ kind: 'front', f: ground, x: p.x, y: p.y - 1, out: outsideOf(p.x, p.y, 'south'), doorId: d.id, requires: [] });
+    addEntry({
+      kind: 'front',
+      f: ground,
+      x: p.x,
+      y: p.y - 1,
+      out: outsideOf(p.x, p.y, 'south'),
+      doorId: d.id,
+      requires: [],
+    });
   } else {
     const y = L.corrY;
     const d = makeDoor(doors, ground, fp.x, y, corridorG.id, -1, { exterior: true, role: 'front' });
     doors.push(d);
-    addEntry({ kind: 'front', f: ground, x: fp.x + 1, y, out: { x: fp.x - 1, y }, doorId: d.id, requires: [] });
+    addEntry({
+      kind: 'front',
+      f: ground,
+      x: fp.x + 1,
+      y,
+      out: { x: fp.x - 1, y },
+      doorId: d.id,
+      requires: [],
+    });
   }
 
   // Loading dock: the corridor spur if there is one, otherwise a north room.
   const dock = groundRooms.find((r) => r.kind === 'dock' || r.kind === 'garage');
   if (L.corrX !== null) {
-    const d = makeDoor(doors, ground, L.corrX, fp.y, corridorG.id, -1, { exterior: true, role: 'loading', wide: true });
+    const d = makeDoor(doors, ground, L.corrX, fp.y, corridorG.id, -1, {
+      exterior: true,
+      role: 'loading',
+      wide: true,
+    });
     doors.push(d);
-    addEntry({ kind: 'loading', f: ground, x: L.corrX, y: fp.y + 1, out: { x: L.corrX, y: fp.y - 1 }, doorId: d.id, requires: [] });
+    addEntry({
+      kind: 'loading',
+      f: ground,
+      x: L.corrX,
+      y: fp.y + 1,
+      out: { x: L.corrX, y: fp.y - 1 },
+      doorId: d.id,
+      requires: [],
+    });
   } else if (dock && exteriorSides(dock, fp).includes('north')) {
     const p = sideTile(dock, 'north', fp, Math.floor(dock.w / 2));
     const d = makeDoor(doors, ground, p.x, p.y, dock.id, -1, { exterior: true, role: 'loading', wide: true });
     doors.push(d);
-    addEntry({ kind: 'loading', f: ground, x: p.x, y: p.y + 1, out: outsideOf(p.x, p.y, 'north'), doorId: d.id, requires: [] });
+    addEntry({
+      kind: 'loading',
+      f: ground,
+      x: p.x,
+      y: p.y + 1,
+      out: outsideOf(p.x, p.y, 'north'),
+      doorId: d.id,
+      requires: [],
+    });
   }
 
   // Staff door at one end of the main corridor.
@@ -114,7 +150,18 @@ export function addExterior(rng, L, opts) {
         const out = outsideOf(p.x, p.y, side);
         const inside = outsideOf(p.x, p.y, opposite(side));
         const barred = r.f === ground && opts.barGround;
-        const w = { id: windows.length, f: r.f, x: p.x, y: p.y, room: r.id, side, barred, state: 'closed', out, inside };
+        const w = {
+          id: windows.length,
+          f: r.f,
+          x: p.x,
+          y: p.y,
+          room: r.id,
+          side,
+          barred,
+          state: 'closed',
+          out,
+          inside,
+        };
         windows.push(w);
         if (!barred) {
           const req = r.f === ground ? ['cut'] : ['cut', 'climb'];
@@ -128,7 +175,8 @@ export function addExterior(rng, L, opts) {
   for (const r of rooms) {
     if (r.kind !== 'utility' && r.kind !== 'storage') continue;
     for (const o of rooms) {
-      if (o.f !== r.f || o.id === r.id || o.kind === 'corridor' || o.kind === 'stairs' || o.kind === 'lift') continue;
+      if (o.f !== r.f || o.id === r.id || o.kind === 'corridor' || o.kind === 'stairs' || o.kind === 'lift')
+        continue;
       const v = sharedWallTile(floors[r.f], W, r, o, doors, rng);
       if (!v) continue;
       floors[r.f].tiles[idx(W, v.x, v.y)] = TILE.VENT;
@@ -138,7 +186,9 @@ export function addExterior(rng, L, opts) {
   }
 
   // Exterior vent into a ground-floor utility or storage room.
-  const util = groundRooms.find((r) => (r.kind === 'utility' || r.kind === 'storage') && exteriorSides(r, fp).length);
+  const util = groundRooms.find(
+    (r) => (r.kind === 'utility' || r.kind === 'storage') && exteriorSides(r, fp).length,
+  );
   if (util) {
     const side = exteriorSides(util, fp)[0];
     const len = sideLen(util, side);
@@ -148,7 +198,15 @@ export function addExterior(rng, L, opts) {
       floors[ground].tiles[idx(W, p.x, p.y)] = TILE.VENT;
       vents.push({ id: vents.length, f: ground, x: p.x, y: p.y, rooms: [util.id, -1], exterior: true });
       const inside = outsideOf(p.x, p.y, opposite(side));
-      addEntry({ kind: 'vent', f: ground, x: inside.x, y: inside.y, out: outsideOf(p.x, p.y, side), ventTile: p, requires: ['crawl'] });
+      addEntry({
+        kind: 'vent',
+        f: ground,
+        x: inside.x,
+        y: inside.y,
+        out: outsideOf(p.x, p.y, side),
+        ventTile: p,
+        requires: ['crawl'],
+      });
       break;
     }
   }
@@ -176,7 +234,14 @@ export function addExterior(rng, L, opts) {
     if (low) {
       const gx = low.x + Math.floor(low.w / 2);
       const gy = low.y + Math.floor(low.h / 2);
-      addEntry({ kind: 'sewer', f: 0, x: gx, y: gy, out: { x: fp.x - 2, y: fp.y + fp.h + 1 }, requires: ['crawl'] });
+      addEntry({
+        kind: 'sewer',
+        f: 0,
+        x: gx,
+        y: gy,
+        out: { x: fp.x - 2, y: fp.y + fp.h + 1 },
+        requires: ['crawl'],
+      });
     }
   }
 

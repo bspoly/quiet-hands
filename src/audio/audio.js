@@ -78,7 +78,11 @@ export class Audio {
   update(tension, danger) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.ambFilter.frequency.setTargetAtTime(TENSION_CUTOFF[0] + (TENSION_CUTOFF[1] - TENSION_CUTOFF[0]) * tension, t, 0.6);
+    this.ambFilter.frequency.setTargetAtTime(
+      TENSION_CUTOFF[0] + (TENSION_CUTOFF[1] - TENSION_CUTOFF[0]) * tension,
+      t,
+      0.6,
+    );
     if (danger >= HEART_MIN && t >= this.nextBeat) {
       this.beat(danger);
       this.nextBeat = t + (1.1 - danger * 0.6);

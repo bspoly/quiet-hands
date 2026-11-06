@@ -3,8 +3,8 @@
 import { ROOM_KINDS } from '../data/rooms.js';
 
 export const CROWD_COVER_FACTOR = 0.5;
-export const CROWD_RADIUS = 3;
-export const CROWD_MIN = 2;
+const CROWD_RADIUS = 3;
+const CROWD_MIN = 2;
 
 export function updateVisibility(world, c) {
   const { tun } = world;
@@ -16,7 +16,8 @@ export function updateVisibility(world, c) {
   c.inCrowd = false;
   let near = 0;
   for (const civ of world.civilians) {
-    if (civ.f === c.f && civ.state !== 'panic' && Math.hypot(civ.x - c.x, civ.y - c.y) <= CROWD_RADIUS) near++;
+    if (civ.f === c.f && civ.state !== 'panic' && Math.hypot(civ.x - c.x, civ.y - c.y) <= CROWD_RADIUS)
+      near++;
   }
   c.inCrowd = near >= CROWD_MIN;
 }

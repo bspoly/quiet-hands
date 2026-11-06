@@ -21,7 +21,12 @@ function patrolRooms(B, f) {
   const biometric = new Set();
   for (const d of B.doors) if (d.lock.type === 'biometric') d.rooms.forEach((r) => biometric.add(r));
   return B.rooms.filter(
-    (r) => r.f === f && !NON_ROUTE.has(r.kind) && !biometric.has(r.id) && r.kind !== 'security' && freeTileIn(B, r),
+    (r) =>
+      r.f === f &&
+      !NON_ROUTE.has(r.kind) &&
+      !biometric.has(r.id) &&
+      r.kind !== 'security' &&
+      freeTileIn(B, r),
   );
 }
 
@@ -69,7 +74,9 @@ function wallFloorTile(rng, B, r) {
 export function placeGuards(rng, B, template, diff, fx, guardDensity) {
   const guards = [];
   const area = walkableCount(B);
-  const want = Math.round((area / 400) * template.guards.perArea * diff.guardScale * fx.guardScale * guardDensity);
+  const want = Math.round(
+    (area / 400) * template.guards.perArea * diff.guardScale * fx.guardScale * guardDensity,
+  );
   const add = (spec) => {
     const first = spec.route[0];
     guards.push({ id: guards.length, f: first.f, x: first.x, y: first.y, breakAt: null, ...spec });
@@ -79,7 +86,12 @@ export function placeGuards(rng, B, template, diff, fx, guardDensity) {
   const secRoom = B.rooms[B.securityRoom];
   if (secRoom) {
     const t = freeTileIn(B, secRoom);
-    add({ type: 'private', post: true, monitor: true, route: [{ f: secRoom.f, x: t.x, y: t.y, pause: 9999, room: secRoom.id }] });
+    add({
+      type: 'private',
+      post: true,
+      monitor: true,
+      route: [{ f: secRoom.f, x: t.x, y: t.y, pause: 9999, room: secRoom.id }],
+    });
   }
 
   const floors = B.floors.map((_, i) => i).filter((f) => patrolRooms(B, f).length > 0);
@@ -109,7 +121,18 @@ export function placeGuards(rng, B, template, diff, fx, guardDensity) {
 export function placeCameras(rng, B, diff, extraTarget = 0) {
   const cams = [];
   const add = (f, x, y, dir, sweep, room) =>
-    cams.push({ id: cams.length, f, x, y, dir, sweep, period: rng.range(8, 14), phase: rng.range(0, Math.PI * 2), state: 'on', room });
+    cams.push({
+      id: cams.length,
+      f,
+      x,
+      y,
+      dir,
+      sweep,
+      period: rng.range(8, 14),
+      phase: rng.range(0, Math.PI * 2),
+      state: 'on',
+      room,
+    });
 
   const corridors = B.rooms.filter((r) => r.kind === 'corridor');
   for (const c of corridors) {
@@ -124,7 +147,9 @@ export function placeCameras(rng, B, diff, extraTarget = 0) {
   for (const r of B.rooms) {
     if (NON_ROUTE.has(r.kind) || r.kind === 'security') continue;
     const wantCam =
-      r.target || r.kind === 'lobby' ? diff.id >= 1 : (r.kind === 'server' || r.kind === 'deposit') && rng.chance(0.5 * diff.cameraScale);
+      r.target || r.kind === 'lobby'
+        ? diff.id >= 1
+        : (r.kind === 'server' || r.kind === 'deposit') && rng.chance(0.5 * diff.cameraScale);
     if (!wantCam) continue;
     const count = r.target ? 1 + extraTarget : 1;
     const corners = rng.shuffle([
@@ -151,7 +176,8 @@ export function placeSensors(rng, B, diff) {
   if (!target || diff.sensors <= 0) return sensors;
   const fl = B.floors[target.f];
   const free = [];
-  const nearContainer = (x, y) => B.containers.some((c) => c.f === target.f && Math.abs(c.x - x) + Math.abs(c.y - y) <= 1);
+  const nearContainer = (x, y) =>
+    B.containers.some((c) => c.f === target.f && Math.abs(c.x - x) + Math.abs(c.y - y) <= 1);
   for (let y = target.y; y < target.y + target.h; y++)
     for (let x = target.x; x < target.x + target.w; x++) {
       if (fl.tiles[idx(B.W, x, y)] === TILE.FLOOR && !nearContainer(x, y)) free.push([x, y]);
@@ -161,7 +187,13 @@ export function placeSensors(rng, B, diff) {
   for (const kind of kinds) {
     const base = { id: sensors.length, f: target.f, room: target.id, armed: true, silent: silent() };
     if (kind === 'motion') {
-      sensors.push({ ...base, kind, x: target.x + Math.floor(target.w / 2), y: target.y + Math.floor(target.h / 2), radius: 3 });
+      sensors.push({
+        ...base,
+        kind,
+        x: target.x + Math.floor(target.w / 2),
+        y: target.y + Math.floor(target.h / 2),
+        radius: 3,
+      });
     } else if (kind === 'plate') {
       const cells = rng.shuffle(free.slice()).slice(0, Math.min(3, Math.floor(free.length / 5)));
       if (cells.length) sensors.push({ ...base, kind, cells });
@@ -169,8 +201,17 @@ export function placeSensors(rng, B, diff) {
       // A cycling laser row: pass by timing, or disable it at the panel.
       const y = target.y + Math.floor(target.h / 2);
       const cells = [];
-      for (let x = target.x; x < target.x + target.w; x++) if (fl.tiles[idx(B.W, x, y)] === TILE.FLOOR) cells.push([x, y]);
-      if (cells.length) sensors.push({ ...base, kind, cells, on: rng.range(3, 5), off: rng.range(2.5, 4), phase: rng.range(0, 5) });
+      for (let x = target.x; x < target.x + target.w; x++)
+        if (fl.tiles[idx(B.W, x, y)] === TILE.FLOOR) cells.push([x, y]);
+      if (cells.length)
+        sensors.push({
+          ...base,
+          kind,
+          cells,
+          on: rng.range(3, 5),
+          off: rng.range(2.5, 4),
+          phase: rng.range(0, 5),
+        });
     }
   }
   sensors.forEach((s, i) => (s.id = i));
@@ -190,7 +231,9 @@ export function placePanels(rng, B) {
   }
   // A second alarm panel outside the security room keeps quiet, non-confrontational
   // approaches open.
-  const remote = rng.shuffle(B.rooms.filter((r) => ['server', 'comms', 'utility', 'carEngine'].includes(r.kind)));
+  const remote = rng.shuffle(
+    B.rooms.filter((r) => ['server', 'comms', 'utility', 'carEngine'].includes(r.kind)),
+  );
   if (remote[0]) add('alarm', remote[0], 3);
   const breaker = B.rooms.find((r) => r.kind === 'utility' || r.kind === 'carEngine');
   if (breaker) add('breaker', breaker, 1);
@@ -209,7 +252,15 @@ export function placeCivilians(rng, B, template, fx) {
     if (!home) continue;
     const t = freeTileIn(B, home);
     if (!t) continue;
-    const wander = def.wanders ? rng.shuffle(B.rooms.filter((r) => r.f === home.f && !NON_ROUTE.has(r.kind) && freeTileIn(B, r) && openable(B, r))).slice(0, 3) : [];
+    const wander = def.wanders
+      ? rng
+          .shuffle(
+            B.rooms.filter(
+              (r) => r.f === home.f && !NON_ROUTE.has(r.kind) && freeTileIn(B, r) && openable(B, r),
+            ),
+          )
+          .slice(0, 3)
+      : [];
     civs.push({
       id: civs.length,
       type,

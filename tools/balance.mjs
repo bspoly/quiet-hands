@@ -8,30 +8,102 @@ import { createRun, runToEnd } from '../src/sim/engine.js';
 import { BUILDING_TYPE_IDS, DIFFICULTIES } from '../src/data/buildingTypes.js';
 import { createRng } from '../src/sim/rng.js';
 import { T } from '../src/data/tunables.js';
+import { lineOfSight } from '../src/perception/los.js';
 
 const SEEDS = Number(process.argv[2] ?? 3);
 const RUNS = Number(process.argv[3] ?? 8);
 const STYLES = ['quiet', 'ghost', 'fast', 'loud'];
+const NO_WARNING = 1.5;
+const SIGHT_TICKS = 5;
+const CREW_SIGHT = 11;
 const t0 = Date.now();
 let totalRuns = 0;
 
-const tiers = DIFFICULTIES.map((d) => ({ label: d.label, levels: 0, guards: 0, cameras: 0, sensors: 0, density: 0, attempts: 0, quietWin: 0, quietRuns: 0, parTime: 0 }));
-const styles = Object.fromEntries(STYLES.map((s) => [s, { runs: 0, success: 0, partial: 0, clean: 0, value: 0, time: 0, levelsViable: 0, levels: 0, alarms: 0 }]));
+const tiers = DIFFICULTIES.map((d) => ({
+  label: d.label,
+  levels: 0,
+  guards: 0,
+  cameras: 0,
+  sensors: 0,
+  density: 0,
+  attempts: 0,
+  quietWin: 0,
+  quietRuns: 0,
+  parTime: 0,
+}));
+const styles = Object.fromEntries(
+  STYLES.map((s) => [
+    s,
+    { runs: 0, success: 0, partial: 0, clean: 0, value: 0, time: 0, levelsViable: 0, levels: 0, alarms: 0 },
+  ]),
+);
 const roles = {};
 const tools = {};
 const entries = {};
-const fair = { spotted: 0, instant: 0, byCamera: 0, noGlimpse: 0, dist: 0, buildup: 0, buildupN: 0, captures: 0, unexplainedCaptures: 0, firstSpottedAt: 0, firstN: 0 };
+const fair = {
+  spotted: 0,
+  instant: 0,
+  byCamera: 0,
+  noGlimpse: 0,
+  dist: 0,
+  buildup: 0,
+  buildupN: 0,
+  close: 0,
+  captures: 0,
+  unexplainedCaptures: 0,
+  firstN: 0,
+  firstDist: 0,
+  firstInstant: 0,
+  firstClose: 0,
+  firstBuild: 0,
+  firstBuildN: 0,
+  firstNoWarning: 0,
+  firstWarning: 0,
+};
 
 function perturb(B, i) {
   const rng = createRng(`${B.seed}/bal/${i}`);
   const guardTiming = {};
-  for (const g of B.guards) guardTiming[g.id] = { offset: rng.range(0, 15), pauseScale: rng.range(0.8, 1.25) };
+  for (const g of B.guards)
+    guardTiming[g.id] = { offset: rng.range(0, 15), pauseScale: rng.range(0.8, 1.25) };
   return { variation: `bal${i}`, guardTiming };
+}
+
+// How long each guard had been in plain sight of the crew member they spot. This is the
+// player's warning: they can see that guard, and the cone, coming.
+function watchSightlines(world) {
+  const since = new Map();
+  let recorded = 0;
+  world.postStep = (w) => {
+    if (w.tick % SIGHT_TICKS === 0) {
+      for (const g of w.guards) {
+        for (const c of w.crew) {
+          const k = g.id * 100 + c.index;
+          const d = g.f === c.f ? Math.hypot(g.x - c.x, g.y - c.y) : Infinity;
+          const visible =
+            c.active &&
+            !g.disabled &&
+            (d <= T.crewHearGuard ||
+              (d <= CREW_SIGHT && lineOfSight(w.grid.floors[g.f], w.grid.W, g.x, g.y, c.x, c.y)));
+          if (!visible) since.delete(k);
+          else if (!since.has(k)) since.set(k, w.t);
+        }
+      }
+    }
+    for (; recorded < w.detections.length; recorded++) {
+      const d = w.detections[recorded];
+      if (d.by !== 'guard') continue;
+      const c = w.crew.find((m) => m.id === d.crew);
+      const from = since.get(d.guard * 100 + c.index);
+      d.sightWarning = from === undefined ? 0 : w.t - from;
+    }
+  };
 }
 
 function audit(world) {
   const seen = new Map();
   const spottedBy = new Set();
+  let firstDone = false;
   for (const e of world.events) {
     if (e.type === 'glimpse') {
       const k = `${e.actor}|${e.target}`;
@@ -43,18 +115,34 @@ function audit(world) {
         continue;
       }
       spottedBy.add(e.guard);
+      // The first spotting of a run is the one that decides how fair it feels. Later ones are
+      // mostly a chase already under way.
+      if (!firstDone) {
+        firstDone = true;
+        fair.firstN++;
+        fair.firstDist += e.dist ?? 0;
+        if (e.instant) fair.firstInstant++;
+        if ((e.dist ?? 0) <= T.pointBlank) fair.firstClose++;
+        const g = seen.get(`${e.guard}|${e.crew}`);
+        if (g !== undefined) {
+          fair.firstBuild += e.t - g;
+          fair.firstBuildN++;
+        }
+        // The player's warning: the longer of the guard's slow notice and the crew's own view.
+        const det = world.detections.find((x) => x.by === 'guard');
+        const warning = Math.max(g === undefined ? 0 : e.t - g, det?.sightWarning ?? 0);
+        fair.firstWarning += warning;
+        if (warning < NO_WARNING) fair.firstNoWarning++;
+      }
       fair.dist += e.dist ?? 0;
       if (e.instant) fair.instant++;
+      if ((e.dist ?? 0) <= T.pointBlank) fair.close++;
       const first = seen.get(`${e.guard}|${e.crew}`);
       if (first === undefined) {
         if (!e.instant) fair.noGlimpse++;
       } else if (!e.instant) {
         fair.buildup += e.t - first;
         fair.buildupN++;
-      }
-      if (fair.firstN === 0 || true) {
-        fair.firstSpottedAt += e.t;
-        fair.firstN++;
       }
     } else if (e.type === 'captured') {
       fair.captures++;
@@ -88,6 +176,7 @@ for (const type of BUILDING_TYPE_IDS) {
           let wins = 0;
           for (let i = 0; i < RUNS; i++) {
             const world = createRun(L.B, p.members, p.plan, perturb(L.B, i));
+            watchSightlines(world);
             const out = runToEnd(world);
             totalRuns++;
             audit(world);
@@ -123,13 +212,16 @@ const lines = [
   '',
   `Generated by \`npm run balance\`. ${totalRuns} simulated heists over ${BUILDING_TYPE_IDS.length} target types, ${DIFFICULTIES.length} tiers and ${SEEDS} seeds, each plan run ${RUNS} times with shifted guard timing. Took ${((Date.now() - t0) / 1000).toFixed(0)} s.`,
   '',
-  'Plans here come from the solver\'s fixed templates, not a thinking player, so these are lower bounds on what skilled play can do.',
+  "Plans here come from the solver's fixed templates, not a thinking player, so these are lower bounds on what skilled play can do.",
   '',
   '## Difficulty tiers',
   '',
   '| Tier | Levels | Guards | Cameras | Sensors | Density kept | Attempts | Quiet plan wins | Par time (s) |',
   '|---|---|---|---|---|---|---|---|---|',
-  ...tiers.map((t) => `| ${t.label} | ${t.levels} | ${mean(t.guards, t.levels)} | ${mean(t.cameras, t.levels)} | ${mean(t.sensors, t.levels)} | ${mean(t.density, t.levels, 2)} | ${mean(t.attempts, t.levels)} | ${pct(t.quietWin, t.quietRuns)} | ${mean(t.parTime, t.levels, 0)} |`),
+  ...tiers.map(
+    (t) =>
+      `| ${t.label} | ${t.levels} | ${mean(t.guards, t.levels)} | ${mean(t.cameras, t.levels)} | ${mean(t.sensors, t.levels)} | ${mean(t.density, t.levels, 2)} | ${mean(t.attempts, t.levels)} | ${pct(t.quietWin, t.quietRuns)} | ${mean(t.parTime, t.levels, 0)} |`,
+  ),
   '',
   '## Play styles',
   '',
@@ -144,16 +236,40 @@ const lines = [
   '',
   '## Role and tool use',
   '',
-  'Share of clean solutions using each role: ' + Object.entries(roles).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') + '.',
+  'Share of clean solutions using each role: ' +
+    Object.entries(roles)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ') +
+    '.',
   '',
-  'Ways in used by clean solutions: ' + Object.entries(entries).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') + '.',
+  'Ways in used by clean solutions: ' +
+    Object.entries(entries)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ') +
+    '.',
   '',
-  'Tool uses across all runs: ' + (Object.entries(tools).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none') + '.',
+  'Tool uses across all runs: ' +
+    (Object.entries(tools)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ') || 'none') +
+    '.',
   '',
   '## Fairness',
   '',
+  `First spotting of a run, the moment that decides how fair it feels (${fair.firstN} runs):`,
+  '',
+  `- Truly instant: ${fair.firstInstant} (${pct(fair.firstInstant, fair.firstN)}). At point blank: ${fair.firstClose} (${pct(fair.firstClose, fair.firstN)}).`,
+  `- Mean distance: ${mean(fair.firstDist, fair.firstN)} tiles. Mean warning (guard in view or heard, or noticing slowly): ${mean(fair.firstWarning, fair.firstN)} s.`,
+  `- With under ${NO_WARNING} s of warning, the cheap kind: ${fair.firstNoWarning} (${pct(fair.firstNoWarning, fair.firstN)}).`,
+  '',
+  'All spottings, chases included:',
+  '',
   `- Spottings: ${fair.spotted} (${fair.byCamera} by camera).`,
-  `- Point-blank instant detections: ${fair.instant} (${pct(fair.instant, fair.spotted - fair.byCamera)} of guard spottings). Allowed only within ${T.pointBlank} tiles.`,
+  `- Truly instant detections (a guard touching you, within ${T.touchRange} tiles): ${fair.instant} (${pct(fair.instant, fair.spotted - fair.byCamera)} of guard spottings).`,
+  `- Spottings completed at point blank (within ${T.pointBlank} tiles, which takes ${T.pointBlankTime} s to build): ${fair.close} (${pct(fair.close, fair.spotted - fair.byCamera)}).`,
   `- Spottings with no earlier glimpse and not point blank: ${fair.noGlimpse}. This should be 0: detection always builds.`,
   `- Mean build-up from first glimpse to spotted: ${mean(fair.buildup, fair.buildupN)} s.`,
   `- Mean distance of a guard spotting: ${mean(fair.dist, fair.spotted - fair.byCamera)} tiles.`,

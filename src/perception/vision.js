@@ -30,7 +30,8 @@ export function sightStrength(fl, W, viewer, target, tun) {
   if (dist > range) return out;
 
   if (!lineOfSight(fl, W, viewer.x, viewer.y, target.x, target.y)) return out;
-  if (target.low && concealedByCover(fl, W, viewer.x, viewer.y, target.x, target.y, tun.coverRadius)) return out;
+  if (target.low && concealedByCover(fl, W, viewer.x, viewer.y, target.x, target.y, tun.coverRadius))
+    return out;
 
   out.seen = true;
   out.focused = inFocus;

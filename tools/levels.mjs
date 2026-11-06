@@ -10,7 +10,19 @@ const t0 = Date.now();
 
 for (const type of BUILDING_TYPE_IDS) {
   for (const d of DIFFICULTIES) {
-    const stat = { type, difficulty: d.label, levels: 0, attempts: 0, density: 0, approaches: 0, clean: 0, simRuns: 0, ms: 0, parTime: 0, kinds: {} };
+    const stat = {
+      type,
+      difficulty: d.label,
+      levels: 0,
+      attempts: 0,
+      density: 0,
+      approaches: 0,
+      clean: 0,
+      simRuns: 0,
+      ms: 0,
+      parTime: 0,
+      kinds: {},
+    };
     for (let s = 0; s < SEEDS; s++) {
       const seed = `lvl${s}`;
       const t = Date.now();
@@ -23,7 +35,8 @@ for (const type of BUILDING_TYPE_IDS) {
         stat.clean += L.solution.clean.length;
         stat.simRuns += L.solution.stats.runs;
         stat.parTime += L.solution.par?.fastest.time ?? 0;
-        for (const sol of L.solution.solutions) stat.kinds[sol.entryKind] = (stat.kinds[sol.entryKind] ?? 0) + 1;
+        for (const sol of L.solution.solutions)
+          stat.kinds[sol.entryKind] = (stat.kinds[sol.entryKind] ?? 0) + 1;
       } catch (e) {
         failures.push({ type, difficulty: d.label, seed, error: e.message.slice(0, 200) });
       }
@@ -31,7 +44,9 @@ for (const type of BUILDING_TYPE_IDS) {
     }
     rows.push(stat);
     const n = Math.max(1, stat.levels);
-    console.log(`${type.padEnd(10)} ${d.label.padEnd(9)} solved ${stat.levels}/${SEEDS}  attempts ${(stat.attempts / n).toFixed(1)}  density ${(stat.density / n).toFixed(2)}  approaches ${(stat.approaches / n).toFixed(1)}  ${(stat.ms / SEEDS).toFixed(0)} ms/level`);
+    console.log(
+      `${type.padEnd(10)} ${d.label.padEnd(9)} solved ${stat.levels}/${SEEDS}  attempts ${(stat.attempts / n).toFixed(1)}  density ${(stat.density / n).toFixed(2)}  approaches ${(stat.approaches / n).toFixed(1)}  ${(stat.ms / SEEDS).toFixed(0)} ms/level`,
+    );
   }
 }
 
@@ -47,13 +62,20 @@ const lines = [
   '|---|---|---|---|---|---|---|---|---|',
   ...rows.map((r) => {
     const n = Math.max(1, r.levels);
-    const kinds = Object.entries(r.kinds).map(([k, v]) => `${k} ${v}`).join(', ');
+    const kinds = Object.entries(r.kinds)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ');
     return `| ${r.type} | ${r.difficulty} | ${r.levels}/${SEEDS} | ${(r.attempts / n).toFixed(1)} | ${(r.density / n).toFixed(2)} | ${(r.approaches / n).toFixed(1)} | ${(r.parTime / n).toFixed(0)} | ${(r.ms / SEEDS).toFixed(0)} | ${kinds} |`;
   }),
   '',
 ];
 if (failures.length) {
-  lines.push('## Unsolved', '', ...failures.map((f) => `- ${f.type} ${f.difficulty} ${f.seed}: ${f.error}`), '');
+  lines.push(
+    '## Unsolved',
+    '',
+    ...failures.map((f) => `- ${f.type} ${f.difficulty} ${f.seed}: ${f.error}`),
+    '',
+  );
 }
 writeFileSync(new URL('../SOLVER.md', import.meta.url), lines.join('\n'));
 console.log(`${total}/${SEEDS * rows.length} solved. Wrote SOLVER.md`);

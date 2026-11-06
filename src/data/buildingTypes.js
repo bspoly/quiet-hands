@@ -10,7 +10,10 @@ export const BUILDING_TYPES = {
     basement: true,
     lift: true,
     program: {
-      ground: { required: ['lobby', 'teller', 'security', 'staff', 'utility'], fill: ['office', 'storage', 'meeting'] },
+      ground: {
+        required: ['lobby', 'teller', 'security', 'staff', 'utility'],
+        fill: ['office', 'storage', 'meeting'],
+      },
       upper: { required: ['manager'], fill: ['office', 'office', 'meeting', 'archive', 'server'] },
       basement: { required: ['vault', 'deposit'], fill: ['storage', 'archive', 'utility'] },
     },
@@ -32,7 +35,10 @@ export const BUILDING_TYPES = {
     basement: false,
     lift: true,
     program: {
-      ground: { required: ['lobby', 'security', 'staff', 'gallery', 'dock'], fill: ['gallery', 'storage', 'utility'] },
+      ground: {
+        required: ['lobby', 'security', 'staff', 'gallery', 'dock'],
+        fill: ['gallery', 'storage', 'utility'],
+      },
       upper: { required: ['exhibit'], fill: ['gallery', 'gallery', 'restoration', 'archive'] },
       basement: { required: [], fill: ['storage'] },
     },
@@ -53,7 +59,10 @@ export const BUILDING_TYPES = {
     basement: true,
     lift: true,
     program: {
-      ground: { required: ['gaming', 'gaming', 'cage', 'security', 'lounge'], fill: ['office', 'staff', 'utility'] },
+      ground: {
+        required: ['gaming', 'gaming', 'cage', 'security', 'lounge'],
+        fill: ['office', 'staff', 'utility'],
+      },
       upper: { required: ['count', 'office'], fill: ['office', 'staff', 'meeting', 'server'] },
       basement: { required: ['vault'], fill: ['storage', 'utility', 'archive'] },
     },
@@ -137,7 +146,10 @@ export const BUILDING_TYPES = {
     basement: false,
     lift: false,
     program: {
-      ground: { required: ['warehouse', 'warehouse', 'dock', 'security', 'office'], fill: ['storage', 'warehouse', 'staff'] },
+      ground: {
+        required: ['warehouse', 'warehouse', 'dock', 'security', 'office'],
+        fill: ['storage', 'warehouse', 'staff'],
+      },
       upper: { required: ['office'], fill: ['office', 'storage', 'archive'] },
       basement: { required: [], fill: ['storage'] },
     },

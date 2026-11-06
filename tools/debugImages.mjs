@@ -83,11 +83,16 @@ export function renderBuilding(B) {
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * SCALE;
     for (let s = 0; s <= steps; s += 1) {
       const t = steps ? s / steps : 0;
-      set(originX(f) + Math.round((x0 + (x1 - x0) * t + 0.5) * SCALE), Math.round((y0 + (y1 - y0) * t + 0.5) * SCALE), c);
+      set(
+        originX(f) + Math.round((x0 + (x1 - x0) * t + 0.5) * SCALE),
+        Math.round((y0 + (y1 - y0) * t + 0.5) * SCALE),
+        c,
+      );
     }
   };
   B.floors.forEach((fl, f) => {
-    for (let y = 0; y < B.H; y++) for (let x = 0; x < B.W; x++) tile(f, x, y, COLORS[fl.tiles[idx(B.W, x, y)]]);
+    for (let y = 0; y < B.H; y++)
+      for (let x = 0; x < B.W; x++) tile(f, x, y, COLORS[fl.tiles[idx(B.W, x, y)]]);
   });
   for (const g of B.guards) {
     for (let i = 0; i < g.route.length; i++) {
@@ -108,7 +113,8 @@ export function renderBuilding(B) {
   for (const c of B.civilians) tile(c.f, c.x, c.y, [90, 255, 90], 1);
   for (const e of B.entries) tile(e.f, e.x, e.y, [60, 160, 255], 2);
   const z = B.exitZone;
-  for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) tile(z.f, x, y, [40, 255, 255], 1);
+  for (let y = z.y; y < z.y + z.h; y++)
+    for (let x = z.x; x < z.x + z.w; x++) tile(z.f, x, y, [40, 255, 255], 1);
   return encodePng(w, h, rgb);
 }
 

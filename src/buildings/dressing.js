@@ -14,7 +14,8 @@ function reservedTiles(B, r) {
     for (let x = r.x - 1; x <= r.x + r.w; x++) {
       const t = fl.tiles[idx(W, x, y)];
       if (t === TILE.DOOR || t === TILE.VENT || t === TILE.WINDOW || t === TILE.STAIRS || t === TILE.LIFT) {
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) reserved.add(idx(W, x + dx, y + dy));
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) reserved.add(idx(W, x + dx, y + dy));
       }
     }
   }
@@ -25,7 +26,7 @@ function reservedTiles(B, r) {
 }
 
 // All passable tiles of the room form one region, and that region still touches each exit.
-export function roomStaysConnected(B, r) {
+function roomStaysConnected(B, r) {
   const W = B.W;
   const fl = B.floors[r.f];
   let start = -1;
@@ -87,7 +88,8 @@ const STYLES = {
   },
   desks(rng, place, r) {
     for (let y = r.y + 1; y < r.y + r.h - 1; y += 3)
-      for (let x = r.x + 1; x < r.x + r.w - 1; x += 4) if (rng.chance(0.75)) place(rect(x, y, 2, 1), TILE.COVER);
+      for (let x = r.x + 1; x < r.x + r.w - 1; x += 4)
+        if (rng.chance(0.75)) place(rect(x, y, 2, 1), TILE.COVER);
   },
   table(rng, place, r) {
     place(rect(r.x + Math.floor(r.w / 2) - 1, r.y + Math.floor(r.h / 2) - 1, 2, 2), TILE.COVER);
@@ -97,20 +99,25 @@ const STYLES = {
       for (let x = r.x + 1; x < r.x + r.w - 2; x += 4) place(rect(x, y, 2, 2), TILE.COVER);
   },
   shelves(rng, place, r) {
-    for (let x = r.x + 1; x < r.x + r.w - 1; x += 3) place(rect(x, r.y + 1, 1, Math.max(1, r.h - 3)), TILE.FURNITURE);
+    for (let x = r.x + 1; x < r.x + r.w - 1; x += 3)
+      place(rect(x, r.y + 1, 1, Math.max(1, r.h - 3)), TILE.FURNITURE);
   },
   crates(rng, place, r) {
     const n = Math.floor((r.w * r.h) / 10);
-    for (let k = 0; k < n; k++) place(rect(rng.int(r.x, r.x + r.w - 2), rng.int(r.y, r.y + r.h - 2), 2, 1 + rng.int(0, 1)), TILE.COVER);
+    for (let k = 0; k < n; k++)
+      place(rect(rng.int(r.x, r.x + r.w - 2), rng.int(r.y, r.y + r.h - 2), 2, 1 + rng.int(0, 1)), TILE.COVER);
   },
   racksBig(rng, place, r) {
-    for (let x = r.x + 1; x < r.x + r.w - 1; x += 4) place(rect(x, r.y + 1, 2, Math.max(1, r.h - 3)), TILE.FURNITURE);
+    for (let x = r.x + 1; x < r.x + r.w - 1; x += 4)
+      place(rect(x, r.y + 1, 2, Math.max(1, r.h - 3)), TILE.FURNITURE);
   },
   machines(rng, place, r) {
-    for (let k = 0; k < 2; k++) place(rect(rng.int(r.x, r.x + r.w - 2), rng.int(r.y, r.y + r.h - 2), 2, 2), TILE.FURNITURE);
+    for (let k = 0; k < 2; k++)
+      place(rect(rng.int(r.x, r.x + r.w - 2), rng.int(r.y, r.y + r.h - 2), 2, 2), TILE.FURNITURE);
   },
   racks(rng, place, r) {
-    for (let y = r.y + 1; y < r.y + r.h - 1; y += 3) place(rect(r.x + 1, y, Math.max(1, r.w - 3), 1), TILE.FURNITURE);
+    for (let y = r.y + 1; y < r.y + r.h - 1; y += 3)
+      place(rect(r.x + 1, y, Math.max(1, r.w - 3), 1), TILE.FURNITURE);
   },
   monitors(rng, place, r) {
     place(rect(r.x + 1, r.y, Math.max(1, r.w - 2), 1), TILE.COVER);
@@ -138,7 +145,8 @@ const STYLES = {
     place(rect(r.x + 1, r.y + 1, 2, 3), TILE.COVER);
   },
   benches(rng, place, r) {
-    for (let y = r.y + 1; y < r.y + r.h - 1; y += 3) place(rect(r.x + 1, y, Math.max(1, r.w - 3), 1), TILE.COVER);
+    for (let y = r.y + 1; y < r.y + r.h - 1; y += 3)
+      place(rect(r.x + 1, y, Math.max(1, r.w - 3), 1), TILE.COVER);
   },
   seats(rng, place, r) {
     for (let x = r.x + 1; x < r.x + r.w - 1; x += 2) {
@@ -174,7 +182,6 @@ export function lightAndSurface(B, { lightScale = 1, grounds = false } = {}) {
         const rid = fl.room[i];
         if (rid >= 0) {
           const kind = ROOM_KINDS[B.rooms[rid].kind];
-          B.rooms[rid].light ??= kind.light;
           fl.light[i] = kind.light * lightScale;
           fl.surface[i] = kind.surface;
         } else if (t === TILE.DOOR) {

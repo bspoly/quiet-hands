@@ -6,21 +6,41 @@ export const OUTSIDE = -1;
 
 // Capability object: what a crew (or a guard) can get through.
 export function fullCaps() {
-  return { pick: 5, keycard: 3, hack: 5, thermite: true, drill: true, cut: true, climb: true, crawl: true, keys: new Set(['*']) };
+  return {
+    pick: 5,
+    keycard: 3,
+    hack: 5,
+    thermite: true,
+    drill: true,
+    cut: true,
+    climb: true,
+    crawl: true,
+    keys: new Set(['*']),
+  };
 }
 
 export function noCaps() {
-  return { pick: 0, keycard: 0, hack: 0, thermite: false, drill: false, cut: false, climb: false, crawl: false, keys: new Set() };
+  return {
+    pick: 0,
+    keycard: 0,
+    hack: 0,
+    thermite: false,
+    drill: false,
+    cut: false,
+    climb: false,
+    crawl: false,
+    keys: new Set(),
+  };
 }
 
-export function hasKey(caps, keyId) {
+function hasKey(caps, keyId) {
   return keyId != null && (caps.keys.has('*') || caps.keys.has(keyId));
 }
 
 // Can these capabilities open this lock? Returns the method used, or null.
-export function lockMethod(lock, caps, keyIdForLock) {
+export function lockMethod(lock, caps) {
   if (!lock || lock.type === 'none') return 'open';
-  const keyId = lock.keyId ?? keyIdForLock;
+  const keyId = lock.keyId;
   switch (lock.type) {
     case 'pin':
       if (hasKey(caps, keyId)) return 'key';
@@ -56,7 +76,8 @@ export function buildRoomGraph(B) {
     for (const t of stairs) if (t.f === s.f + 1) add(s.id, t.id, 'stairs', () => true, null);
   const lifts = byKind('lift');
   for (const s of lifts) for (const t of lifts) if (t.f > s.f) add(s.id, t.id, 'lift', () => true, null);
-  for (const v of B.vents) add(v.rooms[0], v.rooms[1] === -1 ? OUTSIDE : v.rooms[1], 'vent', (c) => c.crawl, v.id);
+  for (const v of B.vents)
+    add(v.rooms[0], v.rooms[1] === -1 ? OUTSIDE : v.rooms[1], 'vent', (c) => c.crawl, v.id);
   for (const e of B.entries) {
     if (e.kind === 'window') {
       const w = B.windows[e.windowId];
@@ -70,20 +91,25 @@ export function buildRoomGraph(B) {
   return edges;
 }
 
-export function roomAt(B, f, x, y) {
+function roomAt(B, f, x, y) {
   return B.floors[f].room[y * B.W + x];
 }
 
 // Rooms reachable from outside with the given capabilities. Doors in `closed` are treated
 // as impassable regardless of capabilities.
-export function reachableRooms(B, caps, { closed = new Set(), edges = buildRoomGraph(B), guard = false } = {}) {
+export function reachableRooms(
+  B,
+  caps,
+  { closed = new Set(), edges = buildRoomGraph(B), guard = false } = {},
+) {
   const adj = new Map();
   const push = (a, e) => {
     if (!adj.has(a)) adj.set(a, []);
     adj.get(a).push(e);
   };
   for (const e of edges) {
-    if (guard && (e.kind === 'vent' || e.kind === 'window' || e.kind === 'roof' || e.kind === 'sewer')) continue;
+    if (guard && (e.kind === 'vent' || e.kind === 'window' || e.kind === 'roof' || e.kind === 'sewer'))
+      continue;
     push(e.a, e);
     push(e.b, e);
   }

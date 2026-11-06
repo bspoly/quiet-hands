@@ -6,11 +6,11 @@ import { CAMPAIGN_VERSION } from '../campaign/campaign.js';
 import { createIntel } from '../campaign/casing.js';
 import { STAT_NAMES } from './schema.js';
 
-export const SAVE_VERSION = 1;
-export const SAVE_KEY = 'quiet-hands-save';
+const SAVE_VERSION = 1;
+const SAVE_KEY = 'quiet-hands-save';
 const MAX_SAVE_CHARS = 8_000_000;
 
-export function defaultSettings() {
+function defaultSettings() {
   return {
     palette: 'standard',
     speed: 1,
@@ -25,7 +25,16 @@ export function defaultSettings() {
 }
 
 export function defaultSave() {
-  return { version: SAVE_VERSION, campaign: null, settings: defaultSettings(), plans: {}, levels: [], achievements: [], dailyBest: {}, tutorialDone: [] };
+  return {
+    version: SAVE_VERSION,
+    campaign: null,
+    settings: defaultSettings(),
+    plans: {},
+    levels: [],
+    achievements: [],
+    dailyBest: {},
+    tutorialDone: [],
+  };
 }
 
 export function serialize(save) {
@@ -34,7 +43,8 @@ export function serialize(save) {
 }
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const num = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt);
+const num = (v, lo, hi, dflt) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt;
 const str = (v, dflt = '', max = 200) => (typeof v === 'string' ? v.slice(0, max) : dflt);
 
 function cleanMember(m) {
@@ -42,7 +52,8 @@ function cleanMember(m) {
   const stats = {};
   for (const k of STAT_NAMES) stats[k] = num(m.stats?.[k], 1, 5, 1);
   const loadout = {};
-  if (isObj(m.loadout)) for (const [k, v] of Object.entries(m.loadout)) loadout[str(k, 'x', 30)] = num(v, 0, 999, 0);
+  if (isObj(m.loadout))
+    for (const [k, v] of Object.entries(m.loadout)) loadout[str(k, 'x', 30)] = num(v, 0, 999, 0);
   return {
     id: str(m.id, 'x', 30),
     name: str(m.name, 'Unknown', 60),
@@ -71,10 +82,15 @@ function cleanIntel(v) {
   base.sensors = ints(v.sensors);
   base.loot = ints(v.loot);
   base.staleGuards = ints(v.staleGuards);
-  if (isObj(v.guards)) for (const [k, g] of Object.entries(v.guards)) if (Number.isInteger(+k)) base.guards[k] = num(g, 0, 2, 0);
-  if (isObj(v.locks)) for (const [k] of Object.entries(v.locks)) if (Number.isInteger(+k)) base.locks[k] = true;
-  if (isObj(v.wrongLocks)) for (const [k, l] of Object.entries(v.wrongLocks)) if (Number.isInteger(+k)) base.wrongLocks[k] = num(l, 1, 5, 1);
-  if (isObj(v.used)) for (const [k, u] of Object.entries(v.used)) base.used[str(k, 'x', 30)] = num(u, 0, 1000, 0);
+  if (isObj(v.guards))
+    for (const [k, g] of Object.entries(v.guards)) if (Number.isInteger(+k)) base.guards[k] = num(g, 0, 2, 0);
+  if (isObj(v.locks))
+    for (const [k] of Object.entries(v.locks)) if (Number.isInteger(+k)) base.locks[k] = true;
+  if (isObj(v.wrongLocks))
+    for (const [k, l] of Object.entries(v.wrongLocks))
+      if (Number.isInteger(+k)) base.wrongLocks[k] = num(l, 1, 5, 1);
+  if (isObj(v.used))
+    for (const [k, u] of Object.entries(v.used)) base.used[str(k, 'x', 30)] = num(u, 0, 1000, 0);
   base.schedule = !!v.schedule;
   base.exterior = !!v.exterior;
   base.staleLayout = !!v.staleLayout;
@@ -120,24 +136,48 @@ export function cleanCampaign(c) {
     tools: {},
     achievements: Array.isArray(c.achievements) ? c.achievements.filter((a) => typeof a === 'string') : [],
     log: Array.isArray(c.log) ? c.log.filter(isObj).slice(0, 60) : [],
-    boss: { name: str(c.boss?.name, 'The Boss', 60), debt: num(c.boss?.debt, 0, 1e9, 0), favour: num(c.boss?.favour, 0, 1e6, 0) },
-    rivals: Array.isArray(c.rivals) ? c.rivals.filter(isObj).slice(0, 8).map((r) => ({ name: str(r.name, 'Rival', 60), rep: num(r.rep, 0, 1e6, 0), progress: num(r.progress, 0, 100, 0) })) : [],
+    boss: {
+      name: str(c.boss?.name, 'The Boss', 60),
+      debt: num(c.boss?.debt, 0, 1e9, 0),
+      favour: num(c.boss?.favour, 0, 1e6, 0),
+    },
+    rivals: Array.isArray(c.rivals)
+      ? c.rivals
+          .filter(isObj)
+          .slice(0, 8)
+          .map((r) => ({
+            name: str(r.name, 'Rival', 60),
+            rep: num(r.rep, 0, 1e6, 0),
+            progress: num(r.progress, 0, 100, 0),
+          }))
+      : [],
     nextMember: num(c.nextMember, 1, 1e9, 1000),
     nextJob: num(c.nextJob, 1, 1e9, 1000),
-    consequences: { alertedTypes: Array.isArray(c.consequences?.alertedTypes) ? c.consequences.alertedTypes.filter((t) => typeof t === 'string') : [] },
+    consequences: {
+      alertedTypes: Array.isArray(c.consequences?.alertedTypes)
+        ? c.consequences.alertedTypes.filter((t) => typeof t === 'string')
+        : [],
+    },
   };
-  for (const k of ['workshop', 'medbay', 'planning', 'lawyer']) out.safehouse[k] = num(c.safehouse?.[k], 0, 2, 0);
+  for (const k of ['workshop', 'medbay', 'planning', 'lawyer'])
+    out.safehouse[k] = num(c.safehouse?.[k], 0, 2, 0);
   return out;
 }
 
 function cleanSettings(s) {
   const d = defaultSettings();
   if (!isObj(s)) return d;
-  d.palette = ['standard', 'deuteranopia', 'tritanopia', 'highContrast'].includes(s.palette) ? s.palette : d.palette;
+  d.palette = ['standard', 'deuteranopia', 'tritanopia', 'highContrast'].includes(s.palette)
+    ? s.palette
+    : d.palette;
   d.speed = num(s.speed, 0.5, 16, 1);
   d.volume = num(s.volume, 0, 1, 0.7);
-  for (const k of ['showCones', 'showNoise', 'showAllGuards', 'hardMode', 'reducedMotion']) if (typeof s[k] === 'boolean') d[k] = s[k];
-  if (isObj(s.keys)) for (const k of Object.keys(d.keys)) if (typeof s.keys[k] === 'string' && s.keys[k].length <= 12 && s.keys[k].length > 0) d.keys[k] = s.keys[k];
+  for (const k of ['showCones', 'showNoise', 'showAllGuards', 'hardMode', 'reducedMotion'])
+    if (typeof s[k] === 'boolean') d[k] = s[k];
+  if (isObj(s.keys))
+    for (const k of Object.keys(d.keys))
+      if (typeof s.keys[k] === 'string' && s.keys[k].length <= 12 && s.keys[k].length > 0)
+        d.keys[k] = s.keys[k];
   return d;
 }
 
@@ -151,9 +191,11 @@ export function deserialize(text) {
   } catch {
     return { ok: false, reason: 'That is not a save file.' };
   }
-  if (!isObj(wrap) || wrap.app !== 'quiet-hands' || typeof wrap.body !== 'string') return { ok: false, reason: 'That is not a Quiet Hands save.' };
+  if (!isObj(wrap) || wrap.app !== 'quiet-hands' || typeof wrap.body !== 'string')
+    return { ok: false, reason: 'That is not a Quiet Hands save.' };
   const warnings = [];
-  if (hashString(wrap.body) !== wrap.sum) warnings.push('Checksum did not match: the save was edited or damaged. Loaded what could be salvaged.');
+  if (hashString(wrap.body) !== wrap.sum)
+    warnings.push('Checksum did not match: the save was edited or damaged. Loaded what could be salvaged.');
   let raw;
   try {
     raw = JSON.parse(wrap.body);
@@ -161,7 +203,8 @@ export function deserialize(text) {
     return { ok: false, reason: 'The save is damaged beyond repair.' };
   }
   if (!isObj(raw)) return { ok: false, reason: 'The save is damaged beyond repair.' };
-  if (typeof raw.version !== 'number' || raw.version > SAVE_VERSION) return { ok: false, reason: 'This save is from a newer version of the game.' };
+  if (typeof raw.version !== 'number' || raw.version > SAVE_VERSION)
+    return { ok: false, reason: 'This save is from a newer version of the game.' };
   const save = defaultSave();
   if (raw.campaign !== null && raw.campaign !== undefined) {
     save.campaign = cleanCampaign(raw.campaign);
@@ -169,12 +212,22 @@ export function deserialize(text) {
   }
   save.settings = cleanSettings(raw.settings);
   if (isObj(raw.plans)) {
-    for (const [k, p] of Object.entries(raw.plans).slice(0, 200)) if (isObj(p)) save.plans[str(k, 'x', 200)] = p;
+    for (const [k, p] of Object.entries(raw.plans).slice(0, 200))
+      if (isObj(p)) save.plans[str(k, 'x', 200)] = p;
   }
   save.levels = Array.isArray(raw.levels) ? raw.levels.filter(isObj).slice(0, 100) : [];
-  save.achievements = Array.isArray(raw.achievements) ? raw.achievements.filter((a) => typeof a === 'string').slice(0, 100) : [];
-  if (isObj(raw.dailyBest)) save.dailyBest = Object.fromEntries(Object.entries(raw.dailyBest).filter(([, v]) => isObj(v)).slice(-60));
-  save.tutorialDone = Array.isArray(raw.tutorialDone) ? raw.tutorialDone.filter(Number.isInteger).slice(0, 20) : [];
+  save.achievements = Array.isArray(raw.achievements)
+    ? raw.achievements.filter((a) => typeof a === 'string').slice(0, 100)
+    : [];
+  if (isObj(raw.dailyBest))
+    save.dailyBest = Object.fromEntries(
+      Object.entries(raw.dailyBest)
+        .filter(([, v]) => isObj(v))
+        .slice(-60),
+    );
+  save.tutorialDone = Array.isArray(raw.tutorialDone)
+    ? raw.tutorialDone.filter(Number.isInteger).slice(0, 20)
+    : [];
   return { ok: true, save, warnings };
 }
 
@@ -193,10 +246,20 @@ export function readSave(storage) {
   try {
     text = storage.getItem(SAVE_KEY);
   } catch {
-    return { ok: true, save: defaultSave(), warnings: ['Browser storage is blocked, so progress will not be kept.'] };
+    return {
+      ok: true,
+      save: defaultSave(),
+      warnings: ['Browser storage is blocked, so progress will not be kept.'],
+    };
   }
   if (!text) return { ok: true, save: defaultSave(), warnings: [] };
   const r = deserialize(text);
-  if (!r.ok) return { ok: true, save: defaultSave(), warnings: [`Could not read your save: ${r.reason}`], corrupt: text };
+  if (!r.ok)
+    return {
+      ok: true,
+      save: defaultSave(),
+      warnings: [`Could not read your save: ${r.reason}`],
+      corrupt: text,
+    };
   return r;
 }

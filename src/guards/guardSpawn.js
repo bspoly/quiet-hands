@@ -1,7 +1,5 @@
-// Re-exports guard state helpers and spawns reinforcements part way through a run.
-import { createGuard, STATE, RANK, isActive } from './guard.js';
-
-export { STATE, RANK, isActive };
+// Spawns reinforcements part way through a run.
+import { createGuard } from './guard.js';
 
 export function createGuardForSpawn(world, type, f, x, y) {
   const id = world.guards.length;

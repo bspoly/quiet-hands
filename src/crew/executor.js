@@ -1,7 +1,7 @@
 // Runs one crew member's lane of the plan. Each tick: stress, contingencies, then the current
 // step: wait for its trigger, then move, act, signal, follow or leave.
 import { followPath, hasPath, clearPath, setPath, agentNode, turnToward } from '../sim/agent.js';
-import { nodeOf, decodeNode, nearestPassable, findPath } from '../sim/pathfind.js';
+import { nodeOf, decodeNode, findPath } from '../sim/pathfind.js';
 import { describeAction, chooseOpenMethod, isLocked, resolveRef, REACH, carriedWeight } from './actions.js';
 import { updateStress } from './stress.js';
 import { updateVisibility } from './visibility.js';
@@ -31,7 +31,16 @@ const LINK_COST = 8;
 const scratch = {};
 
 export function installLane(c, lane) {
-  c.lane = { steps: lane.steps, branches: lane.branches ?? {}, contingencies: lane.contingencies ?? [], idx: 0, phase: 'trigger', t: 0, fired: new Set(), name: 'main' };
+  c.lane = {
+    steps: lane.steps,
+    branches: lane.branches ?? {},
+    contingencies: lane.contingencies ?? [],
+    idx: 0,
+    phase: 'trigger',
+    t: 0,
+    fired: new Set(),
+    name: 'main',
+  };
   // Known from the start, so a leader can route through doors only a follower can open.
   const first = lane.steps[0];
   if (first?.kind === 'follow') c.followTarget = first.member;
@@ -59,7 +68,18 @@ export function triggerBranch(world, c, name) {
 // Abort: drop everything and head for the van.
 export function abortToExit(world, c, why) {
   world.log('abort', { actor: c.id, why, f: c.f, x: c.x, y: c.y });
-  c.lane = { steps: [{ id: 'abort', kind: 'exit', mode: 'run', cautious: false, autoOpen: true, trigger: { kind: 'now' } }], branches: {}, contingencies: [], idx: 0, phase: 'trigger', t: 0, fired: new Set(), name: 'abort' };
+  c.lane = {
+    steps: [
+      { id: 'abort', kind: 'exit', mode: 'run', cautious: false, autoOpen: true, trigger: { kind: 'now' } },
+    ],
+    branches: {},
+    contingencies: [],
+    idx: 0,
+    phase: 'trigger',
+    t: 0,
+    fired: new Set(),
+    name: 'abort',
+  };
   c.work = null;
   c.evading = false;
   clearPath(c);
@@ -78,7 +98,8 @@ function checkContingencies(world, c) {
   if (!c.lane || !c.lane.contingencies.length) return;
   if (c.flagged?.size) fireContingency(world, c, 'spotted');
   if (world.alert.alarmAt !== null) fireContingency(world, c, 'alarm');
-  if (world.alert.policeCalledAt !== null && (!world.alert.silent || c.tools.comms > 0)) fireContingency(world, c, 'police');
+  if (world.alert.policeCalledAt !== null && (!world.alert.silent || c.tools.comms > 0))
+    fireContingency(world, c, 'police');
   if (world.crew.some((o) => o !== c && o.status === 'captured')) fireContingency(world, c, 'teammateDown');
 }
 
@@ -109,24 +130,38 @@ function triggerMet(world, c, step, lane) {
       const tile = t.tile ?? { f: c.f, x: Math.floor(c.x), y: Math.floor(c.y) };
       if (tile.f !== cam.f) return true;
       const view = { ...cam.view, dir: cameraDirAt(cam, world.t) };
-      return !sightStrength(world.grid.floors[cam.f], world.grid.W, view, { x: tile.x + 0.5, y: tile.y + 0.5, low: c.low, moveFactor: c.moveFactor }, world.tun).seen;
+      return !sightStrength(
+        world.grid.floors[cam.f],
+        world.grid.W,
+        view,
+        { x: tile.x + 0.5, y: tile.y + 0.5, low: c.low, moveFactor: c.moveFactor },
+        world.tun,
+      ).seen;
     }
     default:
       return true;
   }
 }
 
-export function canPassDoor(world, c, d, autoOpen) {
+function canPassDoor(world, c, d, autoOpen) {
   if (d.open || d.destroyed || !isLocked(d)) return true;
   if (!autoOpen) return false;
   if (chooseOpenMethod(world, c, d.lock, 'auto')) return true;
   // A teammate following this crew member may be able to open it for them.
-  return world.crew.some((o) => o !== c && o.active && o.followTarget === c.id && chooseOpenMethod(world, o, d.lock, 'auto'));
+  return world.crew.some(
+    (o) => o !== c && o.active && o.followTarget === c.id && chooseOpenMethod(world, o, d.lock, 'auto'),
+  );
 }
 
 function rulesFor(world, c, autoOpen) {
   const bulky = c.carrying.some((id) => world.loot[id].size >= 3);
-  return { canDoor: (d) => canPassDoor(world, c, d, autoOpen), vents: !bulky, links: world.links, avoid: world.avoidCost, closedVent: (fl, i) => isGratedVent(world, fl, i) };
+  return {
+    canDoor: (d) => canPassDoor(world, c, d, autoOpen),
+    vents: !bulky,
+    links: world.links,
+    avoid: world.avoidCost,
+    closedVent: (fl, i) => isGratedVent(world, fl, i),
+  };
 }
 
 // An exterior vent has a grate on it until an enter step takes it off.
@@ -156,7 +191,8 @@ function speedFor(world, c) {
   const free = tun.carryFreeKg + memberScale(c.member, 'carryBonus') - 1 + (s.strength - 3) * 3;
   const over = Math.max(0, carriedWeight(world, c) - free);
   base *= Math.max(tun.minCarrySpeedScale, 1 - over * tun.carrySlowPerKg);
-  if (grid.floors[c.f].tiles[Math.floor(c.y) * grid.W + Math.floor(c.x)] === TILE.VENT) base *= tun.ventSpeedScale;
+  if (grid.floors[c.f].tiles[Math.floor(c.y) * grid.W + Math.floor(c.x)] === TILE.VENT)
+    base *= tun.ventSpeedScale;
   if (c.member.injury) base *= 1 - c.member.injury * 0.12;
   if (c.evading) base *= EVADE_SPEED_SCALE;
   return base;
@@ -173,7 +209,12 @@ function footstep(world, c) {
   }
   const base = c.posture === 'sneak' ? tun.noiseSneak : c.posture === 'run' ? tun.noiseRun : tun.noiseWalk;
   const stealth = 1.2 - c.member.stats.stealth * 0.07;
-  const radius = base * SURFACE_NOISE[fl.surface[i]] * stealth * memberScale(c.member, 'footScale') * memberScale(c.member, 'noiseScale');
+  const radius =
+    base *
+    SURFACE_NOISE[fl.surface[i]] *
+    stealth *
+    memberScale(c.member, 'footScale') *
+    memberScale(c.member, 'noiseScale');
   world.emitNoise(c.f, Math.floor(c.x), Math.floor(c.y), radius, 'footstep', c.id, FOOT_WEIGHT);
 }
 
@@ -189,7 +230,15 @@ function closeDoorBehind(world, c) {
   if (!d) return;
   if (d.f !== c.f || Math.hypot(d.x + 0.5 - c.x, d.y + 0.5 - c.y) >= DOOR_CLOSE_DIST) {
     const someoneElse = world.crew.some((o) => o !== c && o.active && o.followTarget === c.id);
-    if (d.open && d.normallyClosed && !d.destroyed && d.openedBy === 'crew' && !world.someoneInDoorway(d) && !someoneElse && c.posture !== 'run') {
+    if (
+      d.open &&
+      d.normallyClosed &&
+      !d.destroyed &&
+      d.openedBy === 'crew' &&
+      !world.someoneInDoorway(d) &&
+      !someoneElse &&
+      c.posture !== 'run'
+    ) {
       setDoorOpen(grid, d, false);
       world.emitNoise(d.f, d.x, d.y, world.tun.noiseDoor * 0.3, 'door', c.id, 0.5);
     }
@@ -226,7 +275,14 @@ function doorAhead(world, c) {
 function beginWork(world, c, desc, label) {
   const saved = c.lane?.progress?.[label];
   const left = saved !== undefined ? Math.min(saved, desc.time) : desc.time;
-  c.work = { ...desc, left, total: desc.time, label, pulse: 0, cautious: c.lane?.steps[c.lane.idx]?.cautious !== false };
+  c.work = {
+    ...desc,
+    left,
+    total: desc.time,
+    label,
+    pulse: 0,
+    cautious: c.lane?.steps[c.lane.idx]?.cautious !== false,
+  };
   c.moving = false;
   world.log('workStart', { actor: c.id, label, kind: desc.kind, time: desc.time, f: c.f, x: c.x, y: c.y });
   if (desc.time <= 0) finishWork(world, c);
@@ -259,7 +315,14 @@ function doWork(world, c, dt) {
   w.pulse -= dt;
   if (w.noise > 0 && w.pulse <= 0) {
     w.pulse = NOISE_PULSE;
-    world.emitNoise(c.f, Math.floor(c.x), Math.floor(c.y), w.noise * memberScale(c.member, 'noiseScale'), w.kind, c.id);
+    world.emitNoise(
+      c.f,
+      Math.floor(c.x),
+      Math.floor(c.y),
+      w.noise * memberScale(c.member, 'noiseScale'),
+      w.kind,
+      c.id,
+    );
   }
   if (w.left <= 0) finishWork(world, c);
 }
@@ -291,16 +354,28 @@ function handleBlockedDoor(world, c) {
     return true;
   }
   c.moving = false;
-  return world.crew.some((o) => o !== c && o.active && o.followTarget === c.id && chooseOpenMethod(world, o, d.lock, 'auto'));
+  return world.crew.some(
+    (o) => o !== c && o.active && o.followTarget === c.id && chooseOpenMethod(world, o, d.lock, 'auto'),
+  );
 }
 
 function failStep(world, c, step, reason) {
   world.stats.stepFailures = (world.stats.stepFailures ?? 0) + 1;
-  world.log('stepFailed', { actor: c.id, step: step.id, kind: step.kind, action: step.action, reason, f: c.f, x: c.x, y: c.y });
+  world.log('stepFailed', {
+    actor: c.id,
+    step: step.id,
+    kind: step.kind,
+    action: step.action,
+    reason,
+    f: c.f,
+    x: c.x,
+    y: c.y,
+  });
   const lane = c.lane;
   if (step.onFail === 'abort') return abortToExit(world, c, reason);
   if (step.onFail && lane.branches[step.onFail]) return void startBranch(world, c, step.onFail, 'stepFailed');
-  if (lane.contingencies.some((k) => k.on === 'stepFailed') && !lane.fired.has('stepFailed')) return fireContingency(world, c, 'stepFailed');
+  if (lane.contingencies.some((k) => k.on === 'stepFailed') && !lane.fired.has('stepFailed'))
+    return fireContingency(world, c, 'stepFailed');
   nextStep(c);
 }
 
@@ -341,9 +416,14 @@ function cautionHold(world, c, step, dt) {
   // Waited long enough: commit, and make a break for it for a few seconds.
   if (world.t < (lane.commitUntil ?? 0)) return false;
   // Never stop on a laser cell: step off it to somewhere safe straight away.
-  if (!c.evading && !hasPath(c) && onLaserCell(world, c.f, Math.floor(c.y) * world.grid.W + Math.floor(c.x))) {
+  if (
+    !c.evading &&
+    !hasPath(c) &&
+    onLaserCell(world, c.f, Math.floor(c.y) * world.grid.W + Math.floor(c.x))
+  ) {
     const node = nearestHiddenTile(world, c);
-    const path = node >= 0 ? findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false)) : null;
+    const path =
+      node >= 0 ? findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false)) : null;
     if (path) {
       setPath(c, path);
       c.evading = true;
@@ -400,7 +480,13 @@ function runMove(world, c, dt, step, goal, arrivedFn) {
       arrivedFn();
       return;
     }
-    const path = findPath(world.pf, world.grid, agentNode(world, c), goal, rulesFor(world, c, step.autoOpen !== false));
+    const path = findPath(
+      world.pf,
+      world.grid,
+      agentNode(world, c),
+      goal,
+      rulesFor(world, c, step.autoOpen !== false),
+    );
     if (!path) {
       // Give a teammate a moment to catch up and open the way before calling it failed.
       c.lane.noRoute = (c.lane.noRoute ?? 0) + dt;
@@ -487,7 +573,14 @@ function runAction(world, c, dt, step) {
       lane.repath = (lane.repath ?? 0) - dt;
       if ((!hasPath(c) && !c.transit) || lane.repath <= 0) {
         lane.repath = pos.obj?.kind === 'guard' ? REPATH_FOLLOW : Infinity;
-        const a = approachNode(world, c, Math.floor(pos.x), Math.floor(pos.y), pos.f, step.autoOpen !== false);
+        const a = approachNode(
+          world,
+          c,
+          Math.floor(pos.x),
+          Math.floor(pos.y),
+          pos.f,
+          step.autoOpen !== false,
+        );
         if (!a) {
           // A teammate may still be opening the way there.
           lane.noRoute = (lane.noRoute ?? 0) + dt;
@@ -498,7 +591,13 @@ function runAction(world, c, dt, step) {
         lane.noRoute = 0;
         setPath(c, a.path);
       }
-      if (!c.transit && step.cautious !== false && pos.obj?.kind !== 'guard' && cautionHold(world, c, step, dt)) return;
+      if (
+        !c.transit &&
+        step.cautious !== false &&
+        pos.obj?.kind !== 'guard' &&
+        cautionHold(world, c, step, dt)
+      )
+        return;
       const r = walk(world, c, dt, step);
       if (r === 'blocked') {
         clearPath(c);
@@ -539,7 +638,10 @@ function runFollow(world, c, dt, step) {
   // Help with a door the leader is stuck at.
   const d = leader.blockedDoor;
   const helperMethod = d && isLocked(d) ? chooseOpenMethod(world, c, d.lock, 'auto') : null;
-  if (helperMethod && (leader.posture === 'run' || (helperMethod !== 'thermite' && helperMethod !== 'drill'))) {
+  if (
+    helperMethod &&
+    (leader.posture === 'run' || (helperMethod !== 'thermite' && helperMethod !== 'drill'))
+  ) {
     const dist = d.f === c.f ? Math.hypot(d.x + 0.5 - c.x, d.y + 0.5 - c.y) : Infinity;
     if (dist <= REACH) {
       clearPath(c);
@@ -647,16 +749,25 @@ function entrySpec(world, c, e) {
     const w = world.windows[e.windowId];
     if (w.barred) return { ok: false, reason: 'window is barred' };
     const upper = e.f > world.B.ground;
-    if (upper && !(c.tools.rope > 0 || s.climb >= 4)) return { ok: false, reason: 'needs a rope to reach it' };
-    if (w.state === 'open' || w.state === 'cut') return { ok: true, time: upper ? climb() : 1, noise: 0, kind: 'climb', suspicious: true };
+    if (upper && !(c.tools.rope > 0 || s.climb >= 4))
+      return { ok: false, reason: 'needs a rope to reach it' };
+    if (w.state === 'open' || w.state === 'cut')
+      return { ok: true, time: upper ? climb() : 1, noise: 0, kind: 'climb', suspicious: true };
     const cut = c.tools.glasscutter > 0;
-    return { ok: true, time: (upper ? climb() : 1) + (cut ? tun.cutTime : 0.6), noise: cut ? tun.noiseGlassCut : tun.noiseGlassBreak, kind: cut ? 'cut' : 'smash', suspicious: true };
+    return {
+      ok: true,
+      time: (upper ? climb() : 1) + (cut ? tun.cutTime : 0.6),
+      noise: cut ? tun.noiseGlassCut : tun.noiseGlassBreak,
+      kind: cut ? 'cut' : 'smash',
+      suspicious: true,
+    };
   }
   if (e.kind === 'roof') {
     if (!(c.tools.rope > 0 || s.climb >= 4)) return { ok: false, reason: 'needs a rope to reach the roof' };
     let time = climb();
     if (e.hatch && !e.hatch.opened && e.hatch.lock) {
-      if (!(c.tools.lockpicks > 0 && s.lockpick >= e.hatch.lock.level)) return { ok: false, reason: 'cannot open the hatch' };
+      if (!(c.tools.lockpicks > 0 && s.lockpick >= e.hatch.lock.level))
+        return { ok: false, reason: 'cannot open the hatch' };
       time += tun.pickTimePerLevel * e.hatch.lock.level;
     }
     return { ok: true, time, noise: tun.noiseLockpick * 0.5, kind: 'climb', suspicious: true };
@@ -673,7 +784,13 @@ function openEntry(world, c, e, lane, spec) {
     const w = world.windows[e.windowId];
     if (w.state === 'closed') {
       w.state = spec.kind === 'smash' ? 'broken' : 'cut';
-      world.addClue(spec.kind === 'smash' ? 'brokenGlass' : 'cutWindow', e.f, e.x, e.y, spec.kind === 'smash' ? 2 : CUT_NOTICE);
+      world.addClue(
+        spec.kind === 'smash' ? 'brokenGlass' : 'cutWindow',
+        e.f,
+        e.x,
+        e.y,
+        spec.kind === 'smash' ? 2 : CUT_NOTICE,
+      );
     }
   }
   // Vents are walked through once the grate is off. Everything else needs a rope or a ladder.
@@ -712,7 +829,11 @@ export function crewStep(world, c, dt) {
     return;
   }
   if (lane.phase === 'trigger') {
-    if (!triggerMet(world, c, step, lane)) return;
+    if (!triggerMet(world, c, step, lane)) {
+      // If the whole crew ends up waiting on signals nobody will send, the run must still end.
+      c.idle = step.trigger.kind === 'signal';
+      return;
+    }
     lane.phase = 'run';
     lane.t = 0;
     lane.waited = 0;
@@ -751,5 +872,3 @@ export function crewStep(world, c, dt) {
       nextStep(c);
   }
 }
-
-export { nearestPassable };

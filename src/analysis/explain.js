@@ -20,7 +20,9 @@ export function describeEvent(world, e) {
       if (e.by === 'camera') return null;
       return `${guardName(world, e.guard)} spotted ${who(world, e.crew)} from ${e.dist?.toFixed(1)} tiles (${e.focused ? 'looking straight at them' : 'in the corner of their eye'}, ${e.posture}, ${describeLight(e.light)}).`;
     case 'cameraSpotted':
-      return e.watched ? `Camera ${e.actor + 1} caught ${who(world, e.target)} and the monitor saw it.` : `Camera ${e.actor + 1} recorded ${who(world, e.target)} with nobody watching. That is evidence for later.`;
+      return e.watched
+        ? `Camera ${e.actor + 1} caught ${who(world, e.target)} and the monitor saw it.`
+        : `Camera ${e.actor + 1} recorded ${who(world, e.target)} with nobody watching. That is evidence for later.`;
     case 'sensorTripped':
       return `${who(world, e.target)} tripped a ${e.kind} sensor${e.silent ? ' wired to a silent alarm' : ''}.`;
     case 'clue':
@@ -64,30 +66,45 @@ function describeLight(light) {
 }
 
 function clueName(kind) {
-  return {
-    body: 'a body',
-    openDoor: 'a door that should have been closed',
-    missingLoot: 'something missing from its place',
-    brokenGlass: 'broken glass',
-    cutWindow: 'a cut window',
-    scorch: 'a thermite scorch',
-  }[kind] ?? kind;
+  return (
+    {
+      body: 'a body',
+      openDoor: 'a door that should have been closed',
+      missingLoot: 'something missing from its place',
+      brokenGlass: 'broken glass',
+      cutWindow: 'a cut window',
+      scorch: 'a thermite scorch',
+    }[kind] ?? kind
+  );
 }
 
 function dispatchName(kind) {
-  return {
-    missedRadio: 'a missed radio call',
-    camera: 'something on camera',
-    cameraDark: 'a dead camera',
-    cameraGlitch: 'a glitching camera',
-    noise: 'a noise',
-    powerCut: 'the power cut',
-    body: 'a body on camera',
-  }[kind] ?? kind;
+  return (
+    {
+      missedRadio: 'a missed radio call',
+      camera: 'something on camera',
+      cameraDark: 'a dead camera',
+      cameraGlitch: 'a glitching camera',
+      noise: 'a noise',
+      powerCut: 'the power cut',
+      body: 'a body on camera',
+    }[kind] ?? kind
+  );
 }
 
 // The first thing that went wrong: the moment the plan started to come apart.
-const CAUSE_TYPES = new Set(['spotted', 'sensorTripped', 'clue', 'alarm', 'policeCalled', 'captured', 'stepFailed', 'civilianPanic', 'panic', 'cameraClue']);
+const CAUSE_TYPES = new Set([
+  'spotted',
+  'sensorTripped',
+  'clue',
+  'alarm',
+  'policeCalled',
+  'captured',
+  'stepFailed',
+  'civilianPanic',
+  'panic',
+  'cameraClue',
+]);
 
 export function firstCause(world) {
   const e = world.events.find((ev) => CAUSE_TYPES.has(ev.type));
@@ -96,7 +113,17 @@ export function firstCause(world) {
   const m = world.crew.find((c) => c.id === member);
   const step = e.step ?? m?.stepLabel ?? null;
   const key = causeKey(e);
-  return { key, text: causeText(e), t: e.t, member, step, stepId: e.stepId ?? m?.stepId ?? null, f: e.f, x: e.x, y: e.y };
+  return {
+    key,
+    text: causeText(e),
+    t: e.t,
+    member,
+    step,
+    stepId: e.stepId ?? m?.stepId ?? null,
+    f: e.f,
+    x: e.x,
+    y: e.y,
+  };
 }
 
 function causeKey(e) {
@@ -117,7 +144,9 @@ function causeKey(e) {
 function causeText(e) {
   switch (e.type) {
     case 'spotted':
-      return e.by === 'camera' ? `Camera ${e.camera + 1} sees the crew` : `Guard ${e.guard + 1} spots the crew`;
+      return e.by === 'camera'
+        ? `Camera ${e.camera + 1} sees the crew`
+        : `Guard ${e.guard + 1} spots the crew`;
     case 'sensorTripped':
       return `A ${e.kind} sensor is tripped`;
     case 'clue':
@@ -144,7 +173,17 @@ export function explainRun(world) {
   const lines = [];
   for (const e of world.events) {
     const text = describeEvent(world, e);
-    if (text) lines.push({ t: e.t, clock: clock(e.t), type: e.type, text, f: e.f, x: e.x, y: e.y, severity: severityOf(e) });
+    if (text)
+      lines.push({
+        t: e.t,
+        clock: clock(e.t),
+        type: e.type,
+        text,
+        f: e.f,
+        x: e.x,
+        y: e.y,
+        severity: severityOf(e),
+      });
   }
   const cause = firstCause(world);
   return {
@@ -156,7 +195,8 @@ export function explainRun(world) {
 
 function severityOf(e) {
   if (['captured', 'alarm', 'policeArrived', 'lockdown'].includes(e.type)) return 3;
-  if (['spotted', 'sensorTripped', 'policeCalled', 'panic', 'stepFailed', 'civilianPanic'].includes(e.type)) return 2;
+  if (['spotted', 'sensorTripped', 'policeCalled', 'panic', 'stepFailed', 'civilianPanic'].includes(e.type))
+    return 2;
   if (['clue', 'dispatch', 'radioMissed', 'cameraSpotted', 'guardDown'].includes(e.type)) return 1;
   return 0;
 }

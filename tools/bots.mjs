@@ -8,7 +8,9 @@ import { runStressTest } from '../src/analysis/stress.js';
 
 const SEEDS = Number(process.argv[2] ?? 4);
 const STRESS = Number(process.argv[3] ?? 20);
-const bad = Object.fromEntries(BAD_PLAN_IDS.map((id) => [id, { runs: 0, success: 0, clean: 0, alarms: 0, caught: 0, failed: 0 }]));
+const bad = Object.fromEntries(
+  BAD_PLAN_IDS.map((id) => [id, { runs: 0, success: 0, clean: 0, alarms: 0, caught: 0, failed: 0 }]),
+);
 const good = { runs: 0, success: 0, clean: 0, alarms: 0 };
 
 for (const type of BUILDING_TYPE_IDS) {
@@ -37,9 +39,19 @@ for (const type of BUILDING_TYPE_IDS) {
 }
 
 const rate = (a, b) => `${Math.round((a / Math.max(1, b)) * 100)}%`;
-console.log(`Good bot: ${good.runs} runs, success ${rate(good.success, good.runs)}, clean ${rate(good.clean, good.runs)}, alarm ${rate(good.alarms, good.runs)}`);
+console.log(
+  `Good bot: ${good.runs} runs, success ${rate(good.success, good.runs)}, clean ${rate(good.clean, good.runs)}, alarm ${rate(good.alarms, good.runs)}`,
+);
 const table = {};
-for (const [id, t] of Object.entries(bad)) table[id] = { runs: t.runs, success: rate(t.success, t.runs), clean: rate(t.clean, t.runs), alarm: rate(t.alarms, t.runs), caught: rate(t.caught, t.runs), failed: rate(t.failed, t.runs) };
+for (const [id, t] of Object.entries(bad))
+  table[id] = {
+    runs: t.runs,
+    success: rate(t.success, t.runs),
+    clean: rate(t.clean, t.runs),
+    alarm: rate(t.alarms, t.runs),
+    caught: rate(t.caught, t.runs),
+    failed: rate(t.failed, t.runs),
+  };
 console.table(table);
 const anyCleanBad = Object.values(bad).some((t) => t.clean > 0);
 console.log(anyCleanBad ? 'WARNING: a bad plan came out clean.' : 'No bad plan ever came out clean.');

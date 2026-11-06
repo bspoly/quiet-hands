@@ -1,15 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { newCampaign, hire, buyTool, buyUpgrade, advanceDays, applyAftermath, maxDifficulty, heatTuning, repayBoss, dismiss, toolPrice } from '../src/campaign/campaign.js';
-import { createIntel, gatherIntel, INTEL_IDS, fullIntel, intelCoverage, intelErrorRate } from '../src/campaign/casing.js';
+import {
+  newCampaign,
+  hire,
+  buyTool,
+  buyUpgrade,
+  advanceDays,
+  applyAftermath,
+  maxDifficulty,
+  heatTuning,
+  repayBoss,
+  dismiss,
+  toolPrice,
+} from '../src/campaign/campaign.js';
+import {
+  createIntel,
+  gatherIntel,
+  INTEL_IDS,
+  fullIntel,
+  intelCoverage,
+  intelErrorRate,
+} from '../src/campaign/casing.js';
 import { evaluateRun, evaluateStress, award } from '../src/campaign/achievements.js';
 import { defaultSave, serialize, deserialize, writeSave, readSave, cleanCampaign } from '../src/save/save.js';
 import { encodeLevel, decodeLevel } from '../src/save/levelCodec.js';
 import { generateBuilding } from '../src/buildings/generator.js';
 import { T } from '../src/data/tunables.js';
 
-const out = (o = {}) => ({ result: 'success', value: 100000, rawValue: 100000, time: 200, escaped: [], captured: [], leftBehind: [], clean: false, ghost: false, getaway: { chased: false, lostFraction: 0 }, stats: { alarms: 0, kos: 0, footage: 0, policeCalled: false, captured: 0, kills: 0 }, ...o });
+const out = (o = {}) => ({
+  result: 'success',
+  value: 100000,
+  rawValue: 100000,
+  time: 200,
+  escaped: [],
+  captured: [],
+  leftBehind: [],
+  clean: false,
+  ghost: false,
+  getaway: { chased: false, lostFraction: 0 },
+  stats: { alarms: 0, kos: 0, footage: 0, policeCalled: false, captured: 0, kills: 0 },
+  ...o,
+});
 
 test('new campaign is deterministic and starts playable', () => {
   const a = newCampaign('s');
@@ -85,7 +117,17 @@ test('a loud job costs heat, tightens the next job of that type, and a low-loyal
   const job = c.jobs[0];
   const [a, b] = c.crew;
   b.loyalty = 5;
-  const r = applyAftermath(c, job, out({ result: 'partial', escaped: [a.id], captured: [b.id], stats: { alarms: 2, kos: 1, footage: 3, policeCalled: true, captured: 1, kills: 0 } }), [a.id, b.id]);
+  const r = applyAftermath(
+    c,
+    job,
+    out({
+      result: 'partial',
+      escaped: [a.id],
+      captured: [b.id],
+      stats: { alarms: 2, kos: 1, footage: 3, policeCalled: true, captured: 1, kills: 0 },
+    }),
+    [a.id, b.id],
+  );
   assert.ok(r.heatGained > 20);
   assert.deepEqual(r.betrayals, [b.name]);
   assert.ok(!c.crew.includes(b));
@@ -99,7 +141,9 @@ test('a captured loyal crew member is bailed out, or lost if you cannot pay', ()
   applyAftermath(c, c.jobs[0], out({ result: 'failed', value: 0, rawValue: 0, captured: [m.id] }), [m.id]);
   assert.ok(c.crew.includes(m) && m.injury >= 1);
   c.funds = 0;
-  const r = applyAftermath(c, c.jobs[0], out({ result: 'failed', value: 0, rawValue: 0, captured: [m.id] }), [m.id]);
+  const r = applyAftermath(c, c.jobs[0], out({ result: 'failed', value: 0, rawValue: 0, captured: [m.id] }), [
+    m.id,
+  ]);
   assert.ok(r.losses.includes(m.name) && !c.crew.includes(m));
 });
 
@@ -149,7 +193,8 @@ test('all intel sources run safely on every kind of building, and more intel mea
     const B = generateBuilding({ seed: 'all', type });
     const intel = createIntel();
     const low = intelErrorRate(B, intel, 0.1);
-    for (const id of INTEL_IDS) assert.ok(gatherIntel(B, intel, id, { crewRoles: ['hacker'], seed: 'q', floor: 0 }).ok);
+    for (const id of INTEL_IDS)
+      assert.ok(gatherIntel(B, intel, id, { crewRoles: ['hacker'], seed: 'q', floor: 0 }).ok);
     assert.ok(intelErrorRate(B, intel, 0.1) <= low);
     assert.ok(intelCoverage(B, intel) > intelCoverage(B, createIntel()));
     assert.equal(intelCoverage(B, fullIntel(B)), 1);
@@ -165,7 +210,10 @@ test('stale blueprints are flagged after a renovation', () => {
 
 test('achievements only come from wins, and award adds each once', () => {
   assert.deepEqual(evaluateRun(out({ result: 'failed' }), {}), []);
-  const got = evaluateRun(out({ ghost: true, clean: true, time: 50 }), { crewSize: 1, par: { fastest: { time: 100 } } });
+  const got = evaluateRun(out({ ghost: true, clean: true, time: 50 }), {
+    crewSize: 1,
+    par: { fastest: { time: 100 } },
+  });
   for (const a of ['ghost', 'noAlarms', 'noKnockouts', 'solo', 'underPar']) assert.ok(got.includes(a), a);
   assert.deepEqual(evaluateStress({ runs: 100, successRate: 1 }), ['perfectStress']);
   assert.deepEqual(evaluateStress({ runs: 20, successRate: 1 }), []);
@@ -192,14 +240,34 @@ test('edited saves load with a warning; nonsense is refused', () => {
   const text = serialize(s).replace('standard', 'highContrast');
   const r = deserialize(text);
   assert.ok(r.ok && r.warnings.length === 1);
-  for (const bad of ['', 'x', '{}', '[]', 'null', '{"app":"quiet-hands"}', '{"app":"quiet-hands","body":"nope"}', '{"app":"quiet-hands","body":"[]","sum":1}']) assert.equal(deserialize(bad).ok, false, bad);
-  assert.equal(deserialize(JSON.stringify({ app: 'quiet-hands', body: JSON.stringify({ version: 99 }), sum: 0 })).ok, false);
+  for (const bad of [
+    '',
+    'x',
+    '{}',
+    '[]',
+    'null',
+    '{"app":"quiet-hands"}',
+    '{"app":"quiet-hands","body":"nope"}',
+    '{"app":"quiet-hands","body":"[]","sum":1}',
+  ])
+    assert.equal(deserialize(bad).ok, false, bad);
+  assert.equal(
+    deserialize(JSON.stringify({ app: 'quiet-hands', body: JSON.stringify({ version: 99 }), sum: 0 })).ok,
+    false,
+  );
 });
 
 test('property: arbitrary JSON in a save never throws and never yields out-of-range values', () => {
   fc.assert(
     fc.property(fc.jsonValue(), fc.jsonValue(), (a, b) => {
-      const body = JSON.stringify({ version: 1, campaign: { seed: 's', crew: [a], pool: b, funds: a, heat: b, jobs: [a, b], boss: a, rivals: b }, settings: a, plans: b, levels: a, achievements: b });
+      const body = JSON.stringify({
+        version: 1,
+        campaign: { seed: 's', crew: [a], pool: b, funds: a, heat: b, jobs: [a, b], boss: a, rivals: b },
+        settings: a,
+        plans: b,
+        levels: a,
+        achievements: b,
+      });
       const r = deserialize(JSON.stringify({ app: 'quiet-hands', body, sum: 0 }));
       assert.ok(r.ok);
       const c = r.save.campaign;
@@ -213,11 +281,26 @@ test('property: arbitrary JSON in a save never throws and never yields out-of-ra
 });
 
 test('storage failures never throw', () => {
-  const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('full'); } };
+  const broken = {
+    getItem() {
+      throw new Error('blocked');
+    },
+    setItem() {
+      throw new Error('full');
+    },
+  };
   assert.equal(writeSave(broken, defaultSave()).ok, false);
   const r = readSave(broken);
   assert.ok(r.ok && r.warnings.length);
-  const mem = { v: null, getItem() { return this.v; }, setItem(_k, v) { this.v = v; } };
+  const mem = {
+    v: null,
+    getItem() {
+      return this.v;
+    },
+    setItem(_k, v) {
+      this.v = v;
+    },
+  };
   assert.ok(readSave(mem).ok);
   writeSave(mem, defaultSave());
   assert.ok(readSave(mem).ok);
@@ -235,7 +318,17 @@ test('level codec round trips and rejects corrupt codes', () => {
   assert.deepEqual(Array.from(r.B.floors[0].tiles), Array.from(B.floors[0].tiles));
   assert.equal(r.B.guards.length, B.guards.length);
   const doc = JSON.parse(text);
-  for (const mutate of [(d) => (d.W = -4), (d) => (d.W = 1e9), (d) => (d.floors = []), (d) => (d.floors[0].tiles = [1, 5]), (d) => (d.guards[0].route[0].x = 9999), (d) => (d.exitZone = null), (d) => delete d.rooms, (d) => (d.entries = []), (d) => (d.loot = [])]) {
+  for (const mutate of [
+    (d) => (d.W = -4),
+    (d) => (d.W = 1e9),
+    (d) => (d.floors = []),
+    (d) => (d.floors[0].tiles = [1, 5]),
+    (d) => (d.guards[0].route[0].x = 9999),
+    (d) => (d.exitZone = null),
+    (d) => delete d.rooms,
+    (d) => (d.entries = []),
+    (d) => (d.loot = []),
+  ]) {
     const copy = JSON.parse(JSON.stringify(doc));
     mutate(copy);
     assert.equal(decodeLevel(JSON.stringify(copy)).ok, false);

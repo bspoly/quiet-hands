@@ -10,11 +10,18 @@ import { MinHeap } from './heap.js';
 const SQRT2 = Math.SQRT2;
 const STAIR_COST = 3;
 const LIFT_COST = 8;
-export const VENT_COST = 2.2;
+const VENT_COST = 2.2;
 
 export function createPathfinder(grid) {
   const n = grid.W * grid.H * grid.floors.length;
-  return { g: new Float32Array(n), stamp: new Uint32Array(n), prev: new Int32Array(n), gen: 0, heap: new MinHeap(2048), n };
+  return {
+    g: new Float32Array(n),
+    stamp: new Uint32Array(n),
+    prev: new Int32Array(n),
+    gen: 0,
+    heap: new MinHeap(2048),
+    n,
+  };
 }
 
 export function nodeOf(grid, f, x, y) {

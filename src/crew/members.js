@@ -19,7 +19,8 @@ export function makeLoadout(toolIds) {
 export function generateMember(rng, role, id) {
   const def = ROLES[role] ?? ROLES[rng.pick(ROLE_IDS)];
   const stats = {};
-  for (const [k, v] of Object.entries(def.base)) stats[k] = clamp(v + (rng.chance(0.3) ? rng.pick([-1, 1]) : 0), 1, 5);
+  for (const [k, v] of Object.entries(def.base))
+    stats[k] = clamp(v + (rng.chance(0.3) ? rng.pick([-1, 1]) : 0), 1, 5);
   const history = rng.pick(HISTORIES);
   let loyalty = rng.int(55, 85);
   for (const [k, v] of Object.entries(history.effect)) {

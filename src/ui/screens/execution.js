@@ -45,14 +45,27 @@ export function executionScreen(app, { op }) {
   const stressBars = new Map();
   const lesson = op.lesson ? new TutorialPanel(op.lesson, () => ({ op, world, app })) : null;
   if (lesson) map.el.append(lesson.el);
-  const ui = { paused: false, speed: app.settings.speed, acc: 0, selected: op.members[0]?.id ?? null, hudT: 0, eventIdx: 0, follow: true, ended: false, lastAlarm: false };
+  const ui = {
+    paused: false,
+    speed: app.settings.speed,
+    acc: 0,
+    selected: op.members[0]?.id ?? null,
+    hudT: 0,
+    eventIdx: 0,
+    follow: true,
+    ended: false,
+    lastAlarm: false,
+  };
   app.audio.setAmbient(true);
 
   function tileClicked(f, x, y, e) {
     const c = world.crew.find((m) => m.id === ui.selected);
     if (!c || !c.active) return app.toast('Pick a crew member still on the job.', 'bad');
     const guards = world.guards.filter((g) => !g.transit);
-    const sections = actionsAt({ ...op, intel: op.intel }, { ...c.member, loadout: c.tools }, f, x, y, { guards, mode: c.posture }).map((s) => ({
+    const sections = actionsAt({ ...op, intel: op.intel }, { ...c.member, loadout: c.tools }, f, x, y, {
+      guards,
+      mode: c.posture,
+    }).map((s) => ({
       title: s.title,
       items: s.items.map((it) => ({
         ...it,
@@ -81,13 +94,46 @@ export function executionScreen(app, { op }) {
     clear(top);
     put(
       top,
-      h('button', { id: 'btn-pause', class: ui.paused ? 'active' : '', onclick: togglePause, tip: `Pause and think (${app.settings.keys.pause === ' ' ? 'Space' : app.settings.keys.pause}). No clock runs while paused.` }, ui.paused ? 'Resume' : 'Pause'),
-      h('div.row', { style: { gap: '2px' } }, SPEEDS.map((s) => h('button.small', { class: ui.speed === s ? 'active' : '', 'data-speed': s, onclick: () => setSpeed(s) }, `${s}x`))),
+      h(
+        'button',
+        {
+          id: 'btn-pause',
+          class: ui.paused ? 'active' : '',
+          onclick: togglePause,
+          tip: `Pause and think (${app.settings.keys.pause === ' ' ? 'Space' : app.settings.keys.pause}). No clock runs while paused.`,
+        },
+        ui.paused ? 'Resume' : 'Pause',
+      ),
+      h(
+        'div.row',
+        { style: { gap: '2px' } },
+        SPEEDS.map((s) =>
+          h(
+            'button.small',
+            { class: ui.speed === s ? 'active' : '', 'data-speed': s, onclick: () => setSpeed(s) },
+            `${s}x`,
+          ),
+        ),
+      ),
       clockEl,
       ladderEl,
       timerEl,
       h('span.grow'),
-      h('button.danger', { id: 'btn-calloff', tip: 'Everyone runs for the van.', onclick: () => app.confirm('Call it off?', 'Everyone drops everything and runs for the van.', () => world.recordOrder({ type: 'abortAll' }), 'Call it off') }, 'Call off'),
+      h(
+        'button.danger',
+        {
+          id: 'btn-calloff',
+          tip: 'Everyone runs for the van.',
+          onclick: () =>
+            app.confirm(
+              'Call it off?',
+              'Everyone drops everything and runs for the van.',
+              () => world.recordOrder({ type: 'abortAll' }),
+              'Call it off',
+            ),
+        },
+        'Call off',
+      ),
     );
     updateHud();
   }
@@ -98,7 +144,12 @@ export function executionScreen(app, { op }) {
     if (ladderEl.dataset.level !== String(a.level)) {
       ladderEl.dataset.level = a.level;
       clear(ladderEl);
-      put(ladderEl, LEVELS.map((name, i) => h('div', { class: i <= a.level && i > 0 ? `on ${i >= 3 ? 'hot' : ''}` : '' }, name)));
+      put(
+        ladderEl,
+        LEVELS.map((name, i) =>
+          h('div', { class: i <= a.level && i > 0 ? `on ${i >= 3 ? 'hot' : ''}` : '' }, name),
+        ),
+      );
     }
     clear(timerEl);
     put(timerEl, timers(a));
@@ -121,15 +172,22 @@ export function executionScreen(app, { op }) {
   }
 
   function leftKey() {
-    return [ui.selected, ...world.crew.map((c) => `${statusOf(c)}|${c.posture}|${c.carrying.length}|${c.lane?.name}`)].join(';');
+    return [
+      ui.selected,
+      ...world.crew.map((c) => `${statusOf(c)}|${c.posture}|${c.carrying.length}|${c.lane?.name}`),
+    ].join(';');
   }
 
   function timers(a) {
     // Silent alarms stay hidden unless the crew has comms to overhear them.
     const hasComms = world.crew.some((c) => c.active && c.tools.comms > 0);
     const out = [];
-    if (a.lockdownAt !== null && !a.lockdown) out.push(h('span.warn.mono', `Lockdown ${clock(Math.max(0, a.lockdownAt - world.t))}`));
-    if (a.policeAt !== null && !a.policeHere && (!a.silent || hasComms)) out.push(h('span.bad.mono', { id: 'police-eta' }, `Police ${clock(Math.max(0, a.policeAt - world.t))}`));
+    if (a.lockdownAt !== null && !a.lockdown)
+      out.push(h('span.warn.mono', `Lockdown ${clock(Math.max(0, a.lockdownAt - world.t))}`));
+    if (a.policeAt !== null && !a.policeHere && (!a.silent || hasComms))
+      out.push(
+        h('span.bad.mono', { id: 'police-eta' }, `Police ${clock(Math.max(0, a.policeAt - world.t))}`),
+      );
     if (a.policeHere) out.push(h('span.bad', 'Police on site'));
     if (world.powerOut) out.push(h('span.warn', 'Power out'));
     return out;
@@ -150,7 +208,11 @@ export function executionScreen(app, { op }) {
           'div.sec',
           h(
             'div.crewcard',
-            { class: `${ui.selected === c.id ? 'sel' : ''} ${c.active ? '' : 'out'}`, 'data-crew': c.id, onclick: () => selectCrew(c) },
+            {
+              class: `${ui.selected === c.id ? 'sel' : ''} ${c.active ? '' : 'out'}`,
+              'data-crew': c.id,
+              onclick: () => selectCrew(c),
+            },
             h('div.row', h('strong', m.name), h('span.chip.right', ROLES[m.role]?.label ?? m.role)),
             h('div.dim', statusOf(c)),
             h('div.bar', { tip: 'Stress. At high stress the nervous freeze, then bolt.' }, bar),
@@ -168,9 +230,35 @@ export function executionScreen(app, { op }) {
     return h(
       'div.row',
       { style: { marginTop: '4px' } },
-      ['sneak', 'walk', 'run'].map((p) => h('button.small', { class: c.posture === p ? 'active' : '', onclick: () => world.recordOrder({ type: 'posture', member: c.id, posture: p }) }, p)),
-      h('button.small.danger', { 'data-abort': c.id, onclick: () => world.recordOrder({ type: 'abort', member: c.id }), tip: 'Drop this and run for the van.' }, 'Run for it'),
-      branches.map((b) => h('button.small', { tip: 'Jump to this contingency now.', onclick: () => world.recordOrder({ type: 'branch', member: c.id, branch: b }) }, `Go: ${b}`)),
+      ['sneak', 'walk', 'run'].map((p) =>
+        h(
+          'button.small',
+          {
+            class: c.posture === p ? 'active' : '',
+            onclick: () => world.recordOrder({ type: 'posture', member: c.id, posture: p }),
+          },
+          p,
+        ),
+      ),
+      h(
+        'button.small.danger',
+        {
+          'data-abort': c.id,
+          onclick: () => world.recordOrder({ type: 'abort', member: c.id }),
+          tip: 'Drop this and run for the van.',
+        },
+        'Run for it',
+      ),
+      branches.map((b) =>
+        h(
+          'button.small',
+          {
+            tip: 'Jump to this contingency now.',
+            onclick: () => world.recordOrder({ type: 'branch', member: c.id, branch: b }),
+          },
+          `Go: ${b}`,
+        ),
+      ),
     );
   }
 
@@ -182,7 +270,12 @@ export function executionScreen(app, { op }) {
 
   function renderRight() {
     clear(right);
-    put(right, h('div.sec', h('h3', 'Take so far'), takeEl), h('div.sec', h('h3', 'What is happening')), feed);
+    put(
+      right,
+      h('div.sec', h('h3', 'Take so far'), takeEl),
+      h('div.sec', h('h3', 'What is happening')),
+      feed,
+    );
   }
 
   // Sound and text for everything that happened since the last frame.
@@ -193,7 +286,8 @@ export function executionScreen(app, { op }) {
       if (e.type === 'noise') {
         const c = world.crew.find((m) => m.id === ui.selected);
         if (e.kind === 'footstep') {
-          if (c && c.f === e.f && Math.hypot(c.x - e.x, c.y - e.y) < FOOT_NEAR) app.audio.footstep(world.grid.floors[e.f].surface[e.y * world.grid.W + e.x], e.radius > 2);
+          if (c && c.f === e.f && Math.hypot(c.x - e.x, c.y - e.y) < FOOT_NEAR)
+            app.audio.footstep(world.grid.floors[e.f].surface[e.y * world.grid.W + e.x], e.radius > 2);
         } else app.audio.work(e.kind);
         continue;
       }
@@ -209,8 +303,17 @@ export function executionScreen(app, { op }) {
   }
 
   function addLine(e, text, cls = '') {
-    const sev = ['captured', 'alarm', 'policeArrived', 'lockdown'].includes(e.type) ? 3 : ['spotted', 'sensorTripped', 'policeCalled', 'panic', 'stepFailed', 'civilianPanic'].includes(e.type) ? 2 : 0;
-    const line = h(`div.line.sev${sev}`, { class: cls, onclick: () => e.f !== undefined && map.setFloor(e.f) }, h('time', clock(e.t)), text);
+    const sev = ['captured', 'alarm', 'policeArrived', 'lockdown'].includes(e.type)
+      ? 3
+      : ['spotted', 'sensorTripped', 'policeCalled', 'panic', 'stepFailed', 'civilianPanic'].includes(e.type)
+        ? 2
+        : 0;
+    const line = h(
+      `div.line.sev${sev}`,
+      { class: cls, onclick: () => e.f !== undefined && map.setFloor(e.f) },
+      h('time', clock(e.t)),
+      text,
+    );
     feed.prepend(line);
     while (feed.children.length > FEED_MAX) feed.lastChild.remove();
   }
@@ -291,7 +394,8 @@ export function executionScreen(app, { op }) {
       if (e.key === k.pause) {
         e.preventDefault();
         togglePause();
-      } else if (e.key === k.speedUp) setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(ui.speed) + 1)]);
+      } else if (e.key === k.speedUp)
+        setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(ui.speed) + 1)]);
       else if (e.key === k.speedDown) setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(ui.speed) - 1)]);
       else if (e.key === k.floorUp) map.setFloor(map.floor + 1);
       else if (e.key === k.floorDown) map.setFloor(map.floor - 1);

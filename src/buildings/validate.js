@@ -4,7 +4,7 @@ import { TILE, idx, DIRS4, WALKABLE } from './tiles.js';
 import { reachableRooms, fullCaps, buildRoomGraph } from './graph.js';
 
 // Tile-level flood fill from the exit zone, treating doors, vents and entries as passable.
-export function reachableTiles(B) {
+function reachableTiles(B) {
   const W = B.W;
   const n = B.H * W;
   const seen = B.floors.map(() => new Uint8Array(n));
@@ -65,7 +65,8 @@ export function validateBuilding(B) {
 
   for (const k of B.keys || []) {
     const caps = { ...fullCaps(), keys: new Set(), keycard: 0, hack: 0, thermite: false, drill: false };
-    if (!reachableRooms(B, caps, { closed: new Set(k.opens), edges }).has(k.room)) errors.push(`key ${k.id} behind its own door`);
+    if (!reachableRooms(B, caps, { closed: new Set(k.opens), edges }).has(k.room))
+      errors.push(`key ${k.id} behind its own door`);
   }
   for (const l of B.loot) {
     if (!reach.has(l.room)) errors.push(`loot ${l.id} unreachable`);

@@ -12,9 +12,16 @@ export function generateLevel(params, { retries = T.generatorRetries } = {}) {
   const tried = [];
   let best = null;
   for (let a = 0; a < retries; a++) {
-    const density = Math.max(MIN_DENSITY, Math.min(params.maxDensity ?? 1, 1 - THIN_STEP * Math.floor(a / 2)));
+    const density = Math.max(
+      MIN_DENSITY,
+      Math.min(params.maxDensity ?? 1, 1 - THIN_STEP * Math.floor(a / 2)),
+    );
     const seed = a === 0 ? params.seed : `${params.seed}~${a}`;
-    const B = generateBuilding({ ...params, seed, tuning: { guardDensity: density, cameraDensity: density } });
+    const B = generateBuilding({
+      ...params,
+      seed,
+      tuning: { guardDensity: density, cameraDensity: density },
+    });
     const res = solveLevel(B, { stopWhenSolved: true });
     tried.push({ attempt: a, density, clean: res.clean.length, approaches: res.approaches });
     const ok = res.clean.length >= 1 && res.approaches >= 2;
@@ -23,5 +30,7 @@ export function generateLevel(params, { retries = T.generatorRetries } = {}) {
     }
     if (!best || res.clean.length > best.res.clean.length) best = { B, res, a, density, seed };
   }
-  throw new Error(`No solvable ${params.type} from seed ${params.seed} in ${retries} tries: ${JSON.stringify(tried.slice(-3))}`);
+  throw new Error(
+    `No solvable ${params.type} from seed ${params.seed} in ${retries} tries: ${JSON.stringify(tried.slice(-3))}`,
+  );
 }

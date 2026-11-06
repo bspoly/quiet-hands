@@ -50,7 +50,11 @@ test('lock logic: skill gates picking, tools give louder alternatives', () => {
 test('higher skill picks faster; drill is louder than picks', () => {
   const { B } = setup();
   const pro = standardMember('safecracker');
-  const novice = { ...standardMember('safecracker'), id: 'n', stats: { ...standardMember('safecracker').stats, lockpick: 3 } };
+  const novice = {
+    ...standardMember('safecracker'),
+    id: 'n',
+    stats: { ...standardMember('safecracker').stats, lockpick: 3 },
+  };
   const w = createRun(sealed(B), [pro, novice], createPlan('x', [pro.id, novice.id]));
   const door = w.doors.find((d) => d.lock.type === 'pin' && d.lock.level <= 3);
   const step = { action: 'pick', target: { ref: `door:${door.id}` } };
@@ -88,7 +92,11 @@ test('cameras sweep on a fixed cycle', () => {
 function sensorWorld(sensor) {
   const { B, members } = setup();
   const base = sealed(B);
-  const w = createRun({ ...base, sensors: [{ id: 0, armed: true, silent: false, f: B.ground, room: 0, ...sensor }] }, members, createPlan('x', [members[0].id]));
+  const w = createRun(
+    { ...base, sensors: [{ id: 0, armed: true, silent: false, f: B.ground, room: 0, ...sensor }] },
+    members,
+    createPlan('x', [members[0].id]),
+  );
   const c = w.crew[0];
   c.f = B.ground;
   return { w, c };
@@ -162,7 +170,10 @@ test('stress builds near a guard and a nervy member freezes before bolting', () 
   g.def = { ...g.def, sharpness: 0 };
   w.tun.catchTime = 1e9;
   for (let i = 0; i < 400 && !c.bolted; i++) w.step();
-  assert.ok(w.events.some((e) => e.type === 'panic' && e.kind === 'freeze'), 'froze');
+  assert.ok(
+    w.events.some((e) => e.type === 'panic' && e.kind === 'freeze'),
+    'froze',
+  );
   assert.ok(c.bolted, 'bolted');
 });
 
@@ -191,7 +202,12 @@ test('a sealed building lets a crew walk to the target and back out', () => {
   const loot = B.loot.find((l) => l.target);
   const front = B.entries.find((e) => e.kind === 'front');
   const plan = createPlan('x', [members[0].id]);
-  plan.lanes[members[0].id].steps.push(S.enter(front.id), S.action('open', `container:${loot.containerId}`), S.action('grab', `loot:${loot.id}`), S.exit('walk'));
+  plan.lanes[members[0].id].steps.push(
+    S.enter(front.id),
+    S.action('open', `container:${loot.containerId}`),
+    S.action('grab', `loot:${loot.id}`),
+    S.exit('walk'),
+  );
   const w = createRun(sealed(B), members, plan);
   const out = runToEnd(w);
   assert.equal(out.result, 'success', JSON.stringify(w.events.filter((e) => e.type === 'stepFailed')));
@@ -225,7 +241,26 @@ test('contingency: on alarm the crew member switches to the named branch', () =>
 
 test('plan sanitizing drops bad data and warns, and never throws', () => {
   const { B, members } = setup();
-  const junk = [null, 7, 'x', {}, { lanes: 3 }, { lanes: { [members[0].id]: { steps: [null, { kind: 'nope' }, { kind: 'move', target: { f: 99, x: -1, y: 1e9 } }, { kind: 'action', action: 'explode' }, { kind: 'wait', seconds: NaN, trigger: { kind: 'zzz' } }] } } }];
+  const junk = [
+    null,
+    7,
+    'x',
+    {},
+    { lanes: 3 },
+    {
+      lanes: {
+        [members[0].id]: {
+          steps: [
+            null,
+            { kind: 'nope' },
+            { kind: 'move', target: { f: 99, x: -1, y: 1e9 } },
+            { kind: 'action', action: 'explode' },
+            { kind: 'wait', seconds: NaN, trigger: { kind: 'zzz' } },
+          ],
+        },
+      },
+    },
+  ];
   for (const p of junk) {
     const { plan } = sanitizePlan(p, B, members);
     assert.ok(plan.lanes[members[0].id]);
@@ -241,7 +276,12 @@ test('same plan and seed give byte-identical outcomes, and speed of stepping doe
   const front = B.entries.find((e) => e.kind === 'front');
   const id = members[0].id;
   const plan = createPlan('x', [id]);
-  plan.lanes[id].steps.push(S.enter(front.id), S.action('open', `container:${loot.containerId}`), S.action('grab', `loot:${loot.id}`), S.exit());
+  plan.lanes[id].steps.push(
+    S.enter(front.id),
+    S.action('open', `container:${loot.containerId}`),
+    S.action('grab', `loot:${loot.id}`),
+    S.exit(),
+  );
   const a = createRun(B, members, plan);
   const b = createRun(B, members, plan);
   runToEnd(a);

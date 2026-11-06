@@ -16,13 +16,10 @@ export const TILE = Object.freeze({
   FURNITURE: 11, // tall furniture: blocks movement and sight
 });
 
-export const TILE_NAMES = Object.fromEntries(Object.entries(TILE).map(([k, v]) => [v, k]));
-
 export const SURFACE = Object.freeze({ CONCRETE: 0, CARPET: 1, TILE: 2, WOOD: 3, METAL: 4, GRASS: 5 });
 
 // Footstep loudness multiplier per surface.
 export const SURFACE_NOISE = [1, 0.5, 1.15, 0.9, 1.5, 0.7];
-export const SURFACE_NAMES = ['concrete', 'carpet', 'tile', 'wood', 'metal', 'grass'];
 
 const T = TILE;
 
@@ -39,10 +36,6 @@ WALKABLE[T.FLOOR] = 1;
 WALKABLE[T.STAIRS] = 1;
 WALKABLE[T.LIFT] = 1;
 WALKABLE[T.ROOF] = 1;
-
-export function isWallLike(t) {
-  return t === T.WALL || t === T.VENT || t === T.WINDOW || t === T.DOOR || t === T.VOID;
-}
 
 export function idx(W, x, y) {
   return y * W + x;

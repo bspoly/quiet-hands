@@ -7,7 +7,7 @@ import { TILE } from '../buildings/tiles.js';
 
 const STAIR_TIME = 1.5;
 const LIFT_TIME = 4;
-export const DOOR_OPEN_TIME = 0.4;
+const DOOR_OPEN_TIME = 0.4;
 const ARRIVE_EPS = 1e-3;
 const TAU = Math.PI * 2;
 
@@ -118,10 +118,6 @@ export function followPath(world, a, speed, dt, canOpen, onTile) {
     }
   }
   return hasPath(a) ? 'moving' : 'arrived';
-}
-
-export function tileOf(a, W) {
-  return Math.floor(a.y) * W + Math.floor(a.x);
 }
 
 export function distance(a, b) {

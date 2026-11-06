@@ -3,7 +3,7 @@
 import { createRng } from '../sim/rng.js';
 import { generateMember } from '../crew/members.js';
 import { ROLE_IDS, QUIRKS } from '../data/roles.js';
-import { BUILDING_TYPE_IDS, DIFFICULTIES } from '../data/buildingTypes.js';
+import { BUILDING_TYPE_IDS } from '../data/buildingTypes.js';
 import { MODIFIER_IDS } from '../data/modifiers.js';
 import { BOSS_NAMES, RIVAL_NAMES, TARGET_NAMES } from '../data/names.js';
 import { T } from '../data/tunables.js';
@@ -28,9 +28,21 @@ const MAX_LOG = 60;
 
 export const UPGRADES = {
   workshop: { label: 'Workshop', desc: 'Tools cost 25% less per level.', cost: [8000, 18000] },
-  medbay: { label: 'Back-room doctor', desc: 'Injuries and fatigue heal faster per level.', cost: [6000, 14000] },
-  planning: { label: 'Planning room', desc: 'Stress tests run twice the simulations per level.', cost: [7000, 16000] },
-  lawyer: { label: 'Tame lawyer', desc: 'Heat decays faster and bail costs less per level.', cost: [10000, 22000] },
+  medbay: {
+    label: 'Back-room doctor',
+    desc: 'Injuries and fatigue heal faster per level.',
+    cost: [6000, 14000],
+  },
+  planning: {
+    label: 'Planning room',
+    desc: 'Stress tests run twice the simulations per level.',
+    cost: [7000, 16000],
+  },
+  lawyer: {
+    label: 'Tame lawyer',
+    desc: 'Heat decays faster and bail costs less per level.',
+    cost: [10000, 22000],
+  },
 };
 
 function rngFor(c, label) {
@@ -69,18 +81,25 @@ export function newCampaign(seed = 'campaign', { hardMode = false } = {}) {
   };
   const rng = rngFor(c, 'start');
   c.boss = { name: rng.pick(BOSS_NAMES), debt: 15000, favour: 0 };
-  c.rivals = rng.shuffle(RIVAL_NAMES.slice()).slice(0, 2).map((name) => ({ name, rep: rng.int(5, 25), progress: 0 }));
+  c.rivals = rng
+    .shuffle(RIVAL_NAMES.slice())
+    .slice(0, 2)
+    .map((name) => ({ name, rep: rng.int(5, 25), progress: 0 }));
   for (const role of START_CREW) c.crew.push(generateMember(rng, role, `m${c.nextMember++}`));
   refreshPool(c);
   refreshJobs(c);
-  logLine(c, `${c.boss.name} fronted you $${c.boss.debt.toLocaleString('en-US')}. They will want it back with interest.`);
+  logLine(
+    c,
+    `${c.boss.name} fronted you $${c.boss.debt.toLocaleString('en-US')}. They will want it back with interest.`,
+  );
   return c;
 }
 
 export function refreshPool(c) {
   const rng = rngFor(c, 'pool');
   c.pool = [];
-  for (let i = 0; i < POOL_SIZE; i++) c.pool.push(generateMember(rng, rng.pick(ROLE_IDS), `m${c.nextMember++}`));
+  for (let i = 0; i < POOL_SIZE; i++)
+    c.pool.push(generateMember(rng, rng.pick(ROLE_IDS), `m${c.nextMember++}`));
 }
 
 export function maxDifficulty(c) {
@@ -116,11 +135,11 @@ function makeJob(c, rng, difficulty, type) {
   };
 }
 
-export function availableTypes(c) {
+function availableTypes(c) {
   return BUILDING_TYPE_IDS.filter((t) => c.rep >= (REP_RICH_TYPES[t] ?? 0));
 }
 
-export function refreshJobs(c) {
+function refreshJobs(c) {
   const rng = rngFor(c, 'jobs');
   c.jobs = c.jobs.filter((j) => j.deadline > c.day);
   const types = availableTypes(c);
@@ -239,7 +258,14 @@ export function heatTuning(c) {
 export function applyAftermath(c, job, outcome, memberIds) {
   const rng = rngFor(c, 'aftermath');
   const s = outcome.stats;
-  const report = { job: job.name, outcome: outcome.result, lines: [], rawValue: outcome.rawValue, losses: [], betrayals: [] };
+  const report = {
+    job: job.name,
+    outcome: outcome.result,
+    lines: [],
+    rawValue: outcome.rawValue,
+    losses: [],
+    betrayals: [],
+  };
 
   const fenced = Math.round(outcome.value * T.fenceRate);
   const bossCut = Math.round(fenced * T.bossCut);
@@ -257,7 +283,11 @@ export function applyAftermath(c, job, outcome, memberIds) {
   c.boss.favour += bossCut > 0 ? 1 : 0;
   Object.assign(report, { fenced, bossCut, crewCut, payout, shares });
 
-  let heat = s.alarms * T.heatPerAlarm + s.kos * T.heatPerKo + (s.footage > 0 ? 4 + s.footage : 0) + (s.policeCalled ? 8 : 0);
+  let heat =
+    s.alarms * T.heatPerAlarm +
+    s.kos * T.heatPerKo +
+    (s.footage > 0 ? 4 + s.footage : 0) +
+    (s.policeCalled ? 8 : 0);
   if (s.captured) heat += s.captured * 12;
   if (c.hardMode && s.kills) heat += s.kills * T.violenceHeat;
   if (outcome.ghost) heat = 0;
@@ -277,7 +307,9 @@ export function applyAftermath(c, job, outcome, memberIds) {
     m.fatigue = Math.min(100, m.fatigue + FATIGUE_PER_JOB);
     m.stress = 0;
     const happy = survivors.includes(m) && outcome.result === 'success';
-    const greed = Object.keys(QUIRKS).filter((q) => m.quirks.includes(q)).reduce((g, q) => g + (QUIRKS[q].loyaltyGreed ?? 0), 0);
+    const greed = Object.keys(QUIRKS)
+      .filter((q) => m.quirks.includes(q))
+      .reduce((g, q) => g + (QUIRKS[q].loyaltyGreed ?? 0), 0);
     const share = shares.find((x) => x.id === m.id)?.share ?? 0;
     const thin = share < m.cost * 0.3 ? 4 + greed * 3 : 0;
     m.loyalty = Math.max(0, Math.min(100, m.loyalty + (happy ? LOYALTY_PER_GOOD_JOB : -4) - thin));
@@ -303,7 +335,9 @@ export function applyAftermath(c, job, outcome, memberIds) {
       c.funds -= bail;
       m.injury = Math.min(3, m.injury + 1);
       m.healIn = INJURY_DAYS;
-      report.lines.push(`${m.name} was arrested. You paid $${bail.toLocaleString('en-US')} to get them back.`);
+      report.lines.push(
+        `${m.name} was arrested. You paid $${bail.toLocaleString('en-US')} to get them back.`,
+      );
     } else {
       report.losses.push(m.name);
       report.lines.push(`${m.name} was arrested and you could not cover bail. They are gone.`);
@@ -317,7 +351,18 @@ export function applyAftermath(c, job, outcome, memberIds) {
   }
   if (outcome.result === 'failed') report.lines.push('You came away with nothing but the heat.');
 
-  c.done.push({ id: job.id, name: job.name, type: job.type, difficulty: job.difficulty, day: c.day, result: outcome.result, value: outcome.value, time: outcome.time, ghost: outcome.ghost, clean: outcome.clean });
+  c.done.push({
+    id: job.id,
+    name: job.name,
+    type: job.type,
+    difficulty: job.difficulty,
+    day: c.day,
+    result: outcome.result,
+    value: outcome.value,
+    time: outcome.time,
+    ghost: outcome.ghost,
+    clean: outcome.clean,
+  });
   c.jobs = c.jobs.filter((j) => j.id !== job.id);
   logLine(c, `${job.name}: ${outcome.result}, $${payout.toLocaleString('en-US')} to the kitty.`);
   advanceDays(c, 1);
@@ -328,5 +373,3 @@ export function applyAftermath(c, job, outcome, memberIds) {
 export function isBroke(c) {
   return c.crew.length === 0 && c.funds < Math.min(...c.pool.map((m) => m.cost));
 }
-
-export { DIFFICULTIES };

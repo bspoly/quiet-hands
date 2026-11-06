@@ -98,7 +98,11 @@ export class App {
   modal(...content) {
     this.closeModal();
     const box = h('div.modal', { role: 'dialog', 'aria-modal': 'true' }, ...content);
-    this.modalEl = h('div.modal-back', { onclick: (e) => e.target === this.modalEl && this.closeModal() }, box);
+    this.modalEl = h(
+      'div.modal-back',
+      { onclick: (e) => e.target === this.modalEl && this.closeModal() },
+      box,
+    );
     document.body.append(this.modalEl);
     return box;
   }
@@ -109,11 +113,23 @@ export class App {
   }
 
   confirm(title, text, onYes, yesLabel = 'Yes') {
-    this.modal(h('h2', title), h('p', text), h('div.row', h('button.primary', { onclick: () => (this.closeModal(), onYes()) }, yesLabel), h('button', { onclick: () => this.closeModal() }, 'Cancel')));
+    this.modal(
+      h('h2', title),
+      h('p', text),
+      h(
+        'div.row',
+        h('button.primary', { onclick: () => (this.closeModal(), onYes()) }, yesLabel),
+        h('button', { onclick: () => this.closeModal() }, 'Cancel'),
+      ),
+    );
   }
 
   busy(text) {
-    const el = h('div.loading', h('div', text), h('div.dim', 'The solver is playing the level to check it can be done.'));
+    const el = h(
+      'div.loading',
+      h('div', text),
+      h('div.dim', 'The solver is playing the level to check it can be done.'),
+    );
     document.body.append(el);
     return () => el.remove();
   }

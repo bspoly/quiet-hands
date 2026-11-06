@@ -25,12 +25,19 @@ const DEFS = {
   fovFocused: [0.7, 0.2, 1.5, 'Full width of the focused cone in radians.'],
   peripheralFactor: [0.3, 0.05, 1, 'Detection strength at the edge of vision relative to focus.'],
   farFactor: [0.35, 0.05, 1, 'Detection strength at maximum range relative to close range.'],
-  darkLight: [0.2, 0, 1, 'Detection strength multiplier in complete darkness.'],
+  darkLight: [0.3, 0, 1, 'Detection strength multiplier in complete darkness.'],
   darkRangeScale: [0.45, 0.1, 1, 'Sight range multiplier in complete darkness.'],
   torchRange: [5, 0, 12, 'Range of a guard torch at night, which lights their focused cone.'],
   torchLight: [0.75, 0, 1, 'Light level a torch gives a lit target.'],
-  pointBlank: [1.2, 0.5, 2.5, 'Distance in tiles inside which a seen target is detected instantly.'],
-  sneakVisibility: [0.6, 0.2, 1, 'Detection multiplier for a sneaking target.'],
+  pointBlank: [1.2, 0.5, 2.5, 'Distance in tiles inside which a seen target is detected very fast.'],
+  pointBlankTime: [0.6, 0.1, 2, 'Seconds to full detection at point blank. Fast, but it visibly builds.'],
+  touchRange: [
+    0.45,
+    0.1,
+    1,
+    'Distance at which detection is truly instant: a guard physically touching you.',
+  ],
+  sneakVisibility: [0.7, 0.2, 1, 'Detection multiplier for a sneaking target.'],
   runVisibility: [1.35, 1, 2.5, 'Detection multiplier for a running target.'],
   coverRadius: [1.5, 1, 2.5, 'A low target this close to cover is hidden from viewers further away.'],
   cameraRange: [9, 3, 18, 'Camera sight range in tiles.'],
@@ -38,7 +45,7 @@ const DEFS = {
   cameraDetectTime: [1.8, 0.5, 6, 'Seconds of full-strength sight for a camera to flag an intruder.'],
 
   // Detection and suspicion
-  detectTime: [1.6, 0.4, 6, 'Seconds of full-strength sight for a guard to fully spot an intruder.'],
+  detectTime: [1.2, 0.4, 6, 'Seconds of full-strength sight for a guard to fully spot an intruder.'],
   awarenessDecay: [0.12, 0.02, 1, 'Awareness lost per second when the target is out of sight.'],
   curiousAt: [0.2, 0.05, 0.6, 'Awareness at which a guard stops and looks.'],
   suspiciousAt: [0.5, 0.2, 0.9, 'Awareness at which a guard walks over to investigate.'],
@@ -51,12 +58,22 @@ const DEFS = {
 
   hearCurious: [18, 5, 60, 'Suspicion at which a guard stops and turns towards a sound.'],
   hearSuspicious: [45, 15, 90, 'Suspicion at which a guard walks over to investigate a sound.'],
-  repeatNoiseEscalate: [3, 2, 10, 'Times a guard investigates the same spot before treating it as a real threat.'],
+  repeatNoiseEscalate: [
+    3,
+    2,
+    10,
+    'Times a guard investigates the same spot before treating it as a real threat.',
+  ],
 
   // Guard behaviour timers
   turnRate: [3.2, 1, 10, 'Radians per second a guard can turn, so cones swing rather than snap.'],
   scanArc: [0.9, 0, 2, 'Half-arc in radians a pausing guard sweeps while looking around.'],
-  alarmDelay: [6, 0, 30, 'Seconds after spotting an intruder before a guard hits the alarm. The window to silence them.'],
+  alarmDelay: [
+    6,
+    0,
+    30,
+    'Seconds after spotting an intruder before a guard hits the alarm. The window to silence them.',
+  ],
   freeColleagueTime: [4, 1, 20, 'Seconds to revive or untie a colleague.'],
   cameraDarkNotice: [20, 2, 120, 'Seconds before a monitor reports a dead camera feed.'],
   curiousTime: [3, 1, 10, 'Seconds a curious guard looks before relaxing.'],
@@ -64,7 +81,12 @@ const DEFS = {
   searchRadius: [6, 2, 15, 'Radius in tiles of a local search.'],
   loseTime: [4, 1, 15, 'Seconds without sight before a pursuing guard switches to searching.'],
   catchRange: [0.9, 0.5, 1.5, 'Distance at which a pursuing guard catches a crew member.'],
-  catchTime: [1.2, 0, 5, 'Seconds in reach before a pursuing guard has hold of someone. A last chance to act.'],
+  catchTime: [
+    1.2,
+    0,
+    5,
+    'Seconds in reach before a pursuing guard has hold of someone. A last chance to act.',
+  ],
   stuckTime: [6, 2, 30, 'Seconds of no progress before a guard repaths or gives up a goal.'],
   koDuration: [240, 30, 900, 'Seconds a knocked out guard stays down.'],
   tranqDuration: [420, 60, 1200, 'Seconds a tranquillised guard stays down.'],
@@ -132,6 +154,13 @@ const DEFS = {
   ventGrateTime: [4, 1, 20, 'Seconds to take the grate off an exterior vent or sewer.'],
   idleEndTime: [45, 10, 300, 'Seconds with the whole crew idle before the sim calls the run over.'],
 
+  crewHearGuard: [
+    6,
+    2,
+    12,
+    'Tiles at which crew hear a guard through walls and doors. Shown as a ripple on the map.',
+  ],
+
   // Stress
   stressNearGuard: [2.5, 0, 30, 'Stress per second while a guard is within 4 tiles.'],
   stressSeen: [14, 0, 100, 'Stress per second at full awareness on you.'],
@@ -158,7 +187,12 @@ const DEFS = {
 
   // Stress test
   stressRuns: [200, 10, 2000, 'Default simulations per stress test.'],
-  intelErrorRate: [0.15, 0, 1, 'Chance per guard that the stress test shifts their timing as if intel were stale.'],
+  intelErrorRate: [
+    0.15,
+    0,
+    1,
+    'Chance per guard that the stress test shifts their timing as if intel were stale.',
+  ],
 };
 
 export const TUNABLES = Object.fromEntries(

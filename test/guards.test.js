@@ -19,7 +19,10 @@ test('with no intruder, guards keep moving and stay calm', () => {
   const w = r.world;
   assert.equal(w.alert.level, 0);
   assert.ok(w.guards.some((g) => g.routeIdx !== 0 || g.state !== STATE.PATROL));
-  assert.ok(w.events.some((e) => e.type === 'stateChange'), 'breaks produce state changes eventually');
+  assert.ok(
+    w.events.some((e) => e.type === 'stateChange'),
+    'breaks produce state changes eventually',
+  );
 });
 
 test('standing in plain view gets you spotted with detection that builds, and then chased', () => {
@@ -41,8 +44,14 @@ test('detection is deterministic: same seed, same event log', () => {
 test('a knocked out guard misses radio, and someone comes to check', () => {
   const r = runGuardScenario({ seed: 'radio', type: 'bank', scenario: 'koHidden', seconds: 300 });
   const ev = r.world.events;
-  assert.ok(ev.some((e) => e.type === 'radioMissed'), 'radio missed');
-  assert.ok(ev.some((e) => e.type === 'dispatch' && e.kind === 'missedRadio'), 'dispatched');
+  assert.ok(
+    ev.some((e) => e.type === 'radioMissed'),
+    'radio missed',
+  );
+  assert.ok(
+    ev.some((e) => e.type === 'dispatch' && e.kind === 'missedRadio'),
+    'dispatched',
+  );
 });
 
 test('a body found raises the alert to at least level 2', () => {
@@ -71,7 +80,9 @@ test('the camera monitor cannot be baited away from the desk by noise', () => {
     const r = runGuardScenario({ seed, type: 'bank', scenario: 'baitNoise', seconds: 200 });
     const m = r.world.guards.find((g) => g.monitor);
     assert.equal(m.state, STATE.POST);
-    assert.ok(!r.world.events.some((e) => e.type === 'stateChange' && e.actor === m.id && e.to === STATE.SUSPICIOUS));
+    assert.ok(
+      !r.world.events.some((e) => e.type === 'stateChange' && e.actor === m.id && e.to === STATE.SUSPICIOUS),
+    );
   }
 });
 

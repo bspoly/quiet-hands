@@ -41,7 +41,15 @@ export function updateSensors(world) {
       if (!triggered(world, s, c)) continue;
       s.armed = false;
       world.stats.sensorTrips++;
-      world.log('sensorTripped', { actor: s.id, kind: s.kind, silent: s.silent, target: c.id, f: c.f, x: c.x, y: c.y });
+      world.log('sensorTripped', {
+        actor: s.id,
+        kind: s.kind,
+        silent: s.silent,
+        target: c.id,
+        f: c.f,
+        x: c.x,
+        y: c.y,
+      });
       if (s.silent) callPolice(world, `silent ${s.kind}`, s.id, true);
       else raiseAlarm(world, s.id, `${s.kind} sensor`, { f: c.f, x: c.x, y: c.y });
       break;

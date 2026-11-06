@@ -3,8 +3,8 @@
 // during a run is copied here.
 import { makeTunables } from '../data/tunables.js';
 import { createRng } from './rng.js';
-import { createGrid, setDoorOpen, addSmoke } from './grid.js';
-import { createPathfinder, nodeOf, nearestPassable } from './pathfind.js';
+import { createGrid, addSmoke } from './grid.js';
+import { createPathfinder, nearestPassable } from './pathfind.js';
 import { createNoiseField, propagateNoise } from '../perception/hearing.js';
 import { createGuard, guardRules, STATE } from '../guards/guard.js';
 import { updateGuard, reactToClue, enter } from '../guards/ai.js';
@@ -42,14 +42,34 @@ export class World {
     this.loot = B.loot.map((l) => ({ ...l }));
     this.keys = B.keys.map((k) => ({ ...k, taken: false }));
     this.panels = B.panels.map((p) => ({ ...p }));
-    this.entries = B.entries.map((e) => ({ ...e, opened: false, hatch: e.hatch ? { ...e.hatch, lock: { ...e.hatch.lock } } : undefined }));
+    this.entries = B.entries.map((e) => ({
+      ...e,
+      opened: false,
+      hatch: e.hatch ? { ...e.hatch, lock: { ...e.hatch.lock } } : undefined,
+    }));
     this.grid = createGrid({ ...B, doors: this.doors });
     this.pf = createPathfinder(this.grid);
     this.noiseField = createNoiseField(this.grid);
 
     this.crew = opts.crew ?? [];
     this.alert = response.createAlert();
-    this.stats = { alarms: 0, kos: 0, detections: 0, footage: 0, sensorTrips: 0, noiseTotal: 0, civiliansPanicked: 0, civilianCalls: 0, policeCalled: false, peakAwareness: 0, bodiesFound: 0, clues: 0, kills: 0, toolUses: {}, captured: 0 };
+    this.stats = {
+      alarms: 0,
+      kos: 0,
+      detections: 0,
+      footage: 0,
+      sensorTrips: 0,
+      noiseTotal: 0,
+      civiliansPanicked: 0,
+      civilianCalls: 0,
+      policeCalled: false,
+      peakAwareness: 0,
+      bodiesFound: 0,
+      clues: 0,
+      kills: 0,
+      toolUses: {},
+      captured: 0,
+    };
     this.events = [];
     this.detections = [];
     this.clues = [];
@@ -100,7 +120,9 @@ export class World {
 
   someoneInDoorway(d) {
     const inside = (a) => a.f === d.f && Math.floor(a.x) === d.x && Math.floor(a.y) === d.y;
-    return this.guards.some(inside) || this.crew.some((c) => c.active && inside(c)) || this.civilians.some(inside);
+    return (
+      this.guards.some(inside) || this.crew.some((c) => c.active && inside(c)) || this.civilians.some(inside)
+    );
   }
 
   onDoorOpened(door, a) {
@@ -116,7 +138,18 @@ export class World {
   }
 
   addClue(kind, f, x, y, severity, extra = {}) {
-    const clue = { id: this.clueSeq++, kind, f, x: x + 0.5, y: y + 0.5, severity, t: this.t, low: false, moveFactor: 1, ...extra };
+    const clue = {
+      id: this.clueSeq++,
+      kind,
+      f,
+      x: x + 0.5,
+      y: y + 0.5,
+      severity,
+      t: this.t,
+      low: false,
+      moveFactor: 1,
+      ...extra,
+    };
     this.clues.push(clue);
     this.stats.clues++;
     return clue;
@@ -136,7 +169,10 @@ export class World {
   updateDoorClues() {
     for (const d of this.doors) {
       if (d.open && d.normallyClosed && d.openedBy === 'crew' && !d.clue && !d.destroyed) {
-        if (!this.someoneInDoorway(d) && !this.crew.some((c) => c.active && c.f === d.f && Math.hypot(c.x - d.x - 0.5, c.y - d.y - 0.5) < 2)) {
+        if (
+          !this.someoneInDoorway(d) &&
+          !this.crew.some((c) => c.active && c.f === d.f && Math.hypot(c.x - d.x - 0.5, c.y - d.y - 0.5) < 2)
+        ) {
           d.clue = this.addClue('openDoor', d.f, d.x, d.y, 1);
         }
       } else if (!d.open && d.clue) {
@@ -149,14 +185,41 @@ export class World {
   recordDetection(g, c, s, instant) {
     this.stats.detections++;
     const light = this.grid.floors[c.f].light[Math.floor(c.y) * this.grid.W + Math.floor(c.x)];
-    const d = { t: this.t, by: 'guard', guard: g.id, guardType: g.type, crew: c.id, f: c.f, x: c.x, y: c.y, dist: s.dist, focused: s.focused, instant, posture: c.posture, light, step: c.stepLabel ?? null, stepId: c.stepId ?? null };
+    const d = {
+      t: this.t,
+      by: 'guard',
+      guard: g.id,
+      guardType: g.type,
+      crew: c.id,
+      f: c.f,
+      x: c.x,
+      y: c.y,
+      dist: s.dist,
+      focused: s.focused,
+      instant,
+      posture: c.posture,
+      light,
+      step: c.stepLabel ?? null,
+      stepId: c.stepId ?? null,
+    };
     this.detections.push(d);
     this.log('spotted', d);
   }
 
   recordCameraDetection(cam, c) {
     this.stats.detections++;
-    const d = { t: this.t, by: 'camera', camera: cam.id, crew: c.id, f: c.f, x: c.x, y: c.y, posture: c.posture, step: c.stepLabel ?? null, stepId: c.stepId ?? null };
+    const d = {
+      t: this.t,
+      by: 'camera',
+      camera: cam.id,
+      crew: c.id,
+      f: c.f,
+      x: c.x,
+      y: c.y,
+      posture: c.posture,
+      step: c.stepLabel ?? null,
+      stepId: c.stepId ?? null,
+    };
     this.detections.push(d);
     this.log('spotted', d);
   }
@@ -317,5 +380,3 @@ export class World {
     for (let i = 0; i < ticks && !this.outcome; i++) this.step();
   }
 }
-
-export { setDoorOpen, nodeOf };

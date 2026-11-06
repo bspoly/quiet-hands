@@ -29,7 +29,7 @@ function canOpenFor(g) {
   return (g.canOpen ??= (door) => canGuardOpen(g, door));
 }
 
-export function addHotspot(g, f, x, y, weight = 1) {
+function addHotspot(g, f, x, y, weight = 1) {
   for (const h of g.mem.hotspots) {
     if (h.f === f && Math.hypot(h.x - x, h.y - y) < 3) {
       h.weight += weight;
@@ -186,7 +186,14 @@ function spot(world, g, crewIdx) {
 export function reactToClue(world, g, clue) {
   g.mem.clues.add(clue.id);
   addHotspot(g, clue.f, clue.x, clue.y, clue.severity);
-  world.log('clue', { actor: g.id, kind: clue.kind, f: clue.f, x: clue.x, y: clue.y, severity: clue.severity });
+  world.log('clue', {
+    actor: g.id,
+    kind: clue.kind,
+    f: clue.f,
+    x: clue.x,
+    y: clue.y,
+    severity: clue.severity,
+  });
   if (RANK[g.state] >= 5) return;
   g.stim = { kind: 'clue', clue: clue.kind, clueId: clue.id, f: clue.f, x: clue.x, y: clue.y, t: world.t };
   if (clue.severity >= 2) {
@@ -233,7 +240,8 @@ function updatePatrol(world, g, dt) {
   }
   if (g.pauseLeft > 0) {
     g.pauseLeft -= dt;
-    if (hasPath(g)) move(world, g, dt); // Stepping aside from a colleague.
+    if (hasPath(g))
+      move(world, g, dt); // Stepping aside from a colleague.
     else scan(g, world, dt);
     return;
   }
@@ -405,7 +413,14 @@ function updatePursuing(world, g, dt) {
   g.repathT -= dt;
   if (g.repathT <= 0 || !hasPath(g)) {
     g.repathT = REPATH_PURSUIT;
-    const node = nearestPassable(world.grid, seen.f, Math.floor(seen.x), Math.floor(seen.y), guardRules(g), 2);
+    const node = nearestPassable(
+      world.grid,
+      seen.f,
+      Math.floor(seen.x),
+      Math.floor(seen.y),
+      guardRules(g),
+      2,
+    );
     if (node >= 0) pathTo(world, g, node, guardRules(g));
   }
   faceHeading(g, world, dt);
@@ -455,12 +470,9 @@ function finishReturn(world, g) {
   enter(world, g, g.post ? STATE.POST : STATE.PATROL);
 }
 
-function updateDisabled(world, g, dt) {
+function updateDisabled(world, g) {
   const d = g.disabled;
-  if (d.until !== null && world.t >= d.until) {
-    world.reviveGuard(g, null);
-  }
-  void dt;
+  if (d.until !== null && world.t >= d.until) world.reviveGuard(g, null);
 }
 
 function checkStuck(world, g, dt) {
@@ -488,7 +500,7 @@ function checkStuck(world, g, dt) {
 
 export function updateGuard(world, g, dt) {
   if (g.disabled) {
-    updateDisabled(world, g, dt);
+    updateDisabled(world, g);
     return;
   }
   if (g.freeing) {
@@ -567,7 +579,9 @@ function nearestFree(world, g) {
     const ny = scratch.y + dy;
     if (nx < 0 || ny < 0 || nx >= grid.W || ny >= grid.H) continue;
     if (!WALKABLE[grid.floors[g.f].tiles[ny * grid.W + nx]]) continue;
-    const taken = world.guards.some((o) => o !== g && o.f === g.f && Math.hypot(o.x - nx - 0.5, o.y - ny - 0.5) < 0.6);
+    const taken = world.guards.some(
+      (o) => o !== g && o.f === g.f && Math.hypot(o.x - nx - 0.5, o.y - ny - 0.5) < 0.6,
+    );
     if (!taken) return nodeOf(grid, g.f, nx, ny);
   }
   return -1;

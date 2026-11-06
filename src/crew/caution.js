@@ -13,6 +13,7 @@ const LOOKAHEAD = [0, 1, 2, 3.5, 5];
 // Long enough to cross one laser tile at a sneak.
 const LASER_LOOKAHEAD = [0, 0.5, 1, 1.5, 2];
 const TOLERANCE = 0.035;
+const COLLISION_RANGE = 1.7;
 const OBSERVE_RANGE = 16;
 const scratch = {};
 const probe = { x: 0, y: 0, low: false, moveFactor: 1 };
@@ -63,8 +64,12 @@ export function tileExposed(world, c, f, x, y) {
   for (const g of world.guards) {
     if (g.disabled || g.f !== f) continue;
     if (Math.abs(g.x - c.x) > OBSERVE_RANGE || Math.abs(g.y - c.y) > OBSERVE_RANGE) continue;
+    const heard = Math.hypot(g.x - c.x, g.y - c.y) <= tun.crewHearGuard;
     for (const dt of LOOKAHEAD) {
       const v = predictGuard(world, g, dt);
+      // Footsteps carry through doors: someone about to walk through this spot is a threat
+      // even if there is no line of sight to them yet.
+      if (heard && Math.hypot(v.x - probe.x, v.y - probe.y) <= COLLISION_RANGE) return true;
       const s = sightStrength(fl, grid.W, v, probe, tun);
       if (s.seen && (s.instant || s.strength > TOLERANCE)) return true;
     }
@@ -87,7 +92,8 @@ export function tileExposed(world, c, f, x, y) {
 }
 
 export function onLaserCell(world, f, tile) {
-  for (const s of world.sensors) if (s.kind === 'laser' && s.armed && s.f === f && s.cellSet.has(tile)) return true;
+  for (const s of world.sensors)
+    if (s.kind === 'laser' && s.armed && s.f === f && s.cellSet.has(tile)) return true;
   return false;
 }
 

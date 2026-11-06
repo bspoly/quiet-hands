@@ -24,7 +24,10 @@ export function assignLocks(rng, B, lockBonus) {
     const sec = Math.max(roomSecurity(B, d.rooms[0]), roomSecurity(B, d.rooms[1]));
     const publicSpace = d.rooms.some((r) => r >= 0 && ROOM_KINDS[B.rooms[r].kind]?.public);
     if (sec === 0) d.lock = { type: 'none', level: 0 };
-    else if (sec === 1) d.lock = rng.chance(0.45) ? { type: 'pin', level: clamp(1 + lockBonus, 1, 5) } : { type: 'none', level: 0 };
+    else if (sec === 1)
+      d.lock = rng.chance(0.45)
+        ? { type: 'pin', level: clamp(1 + lockBonus, 1, 5) }
+        : { type: 'none', level: 0 };
     else if (sec === 2) d.lock = { type: 'pin', level: clamp(rng.int(2, 3) + lockBonus, 1, 5) };
     else if (sec === 3)
       d.lock = rng.chance(0.65)
@@ -51,7 +54,13 @@ export function placeKeys(rng, B) {
   }
   const cardDoors = B.doors.filter((d) => d.lock.type === 'keycard' && d.lock.level <= 2);
   if (cardDoors.length) {
-    const key = { id: 'card2', label: 'Staff keycard', kind: 'keycard', level: 2, opens: cardDoors.map((d) => d.id) };
+    const key = {
+      id: 'card2',
+      label: 'Staff keycard',
+      kind: 'keycard',
+      level: 2,
+      opens: cardDoors.map((d) => d.id),
+    };
     if (placeKey(rng, B, key, edges, ['manager', 'office', 'staff', 'study'])) keys.push(key);
   }
   return keys;
@@ -63,7 +72,11 @@ function placeKey(rng, B, key, edges, preferKinds) {
   const closed = new Set(key.opens);
   const reach = reachableRooms(B, caps, { closed, edges });
   const cands = B.rooms.filter((r) => reach.has(r.id) && preferKinds.includes(r.kind));
-  const pool = cands.length ? cands : B.rooms.filter((r) => reach.has(r.id) && r.kind !== 'corridor' && r.kind !== 'stairs' && r.kind !== 'lift');
+  const pool = cands.length
+    ? cands
+    : B.rooms.filter(
+        (r) => reach.has(r.id) && r.kind !== 'corridor' && r.kind !== 'stairs' && r.kind !== 'lift',
+      );
   if (!pool.length) return false;
   const r = rng.pick(pool);
   const c = freeTileIn(B, r) || roomCenter(r);

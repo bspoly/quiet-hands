@@ -1,14 +1,27 @@
 // The response ladder and guard communications: alert levels, alarms, lockdown, police,
 // radio check-ins, dispatch and information sharing. All timers are visible to the player
 // through world.alert.
-import { STATE, RANK, isActive, createGuardForSpawn } from './guardSpawn.js';
+import { STATE, RANK, isActive } from './guard.js';
+import { createGuardForSpawn } from './guardSpawn.js';
 import { sendTo } from './ai.js';
 import { setDoorOpen } from '../sim/grid.js';
 
 export const LEVELS = ['Calm', 'Uneasy', 'Alerted', 'Alarm', 'Lockdown', 'Police'];
 
 export function createAlert() {
-  return { level: 0, calmT: 0, alarmAt: null, policeCalledAt: null, policeAt: null, lockdownAt: null, lockdown: false, policeHere: false, silent: false, reasons: [], dispatcherSuspicion: 0 };
+  return {
+    level: 0,
+    calmT: 0,
+    alarmAt: null,
+    policeCalledAt: null,
+    policeAt: null,
+    lockdownAt: null,
+    lockdown: false,
+    policeHere: false,
+    silent: false,
+    reasons: [],
+    dispatcherSuspicion: 0,
+  };
 }
 
 export function raiseLevel(world, level, reason, actor, where) {
@@ -189,7 +202,7 @@ function updateRadio(world) {
     if (!who || isActive(who)) continue;
     // With nobody at the desk, a colleague goes to see why the dispatcher is quiet.
     const desk = monitor(world);
-    const where = desk && !desk.disabled ? m : desk ?? m;
+    const where = desk && !desk.disabled ? m : (desk ?? m);
     dispatchTo(world, { f: where.f, x: where.x, y: where.y }, 'missedRadio');
   }
 }
@@ -212,8 +225,12 @@ function shareKnowledge(world, dt) {
       const top = Math.max(a.suspicion, b.suspicion) * 0.5;
       a.suspicion = Math.max(a.suspicion, top);
       b.suspicion = Math.max(b.suspicion, top);
-      for (const h of a.mem.hotspots) if (!b.mem.hotspots.some((o) => o.f === h.f && o.x === h.x && o.y === h.y)) b.mem.hotspots.push({ ...h });
-      for (const h of b.mem.hotspots) if (!a.mem.hotspots.some((o) => o.f === h.f && o.x === h.x && o.y === h.y)) a.mem.hotspots.push({ ...h });
+      for (const h of a.mem.hotspots)
+        if (!b.mem.hotspots.some((o) => o.f === h.f && o.x === h.x && o.y === h.y))
+          b.mem.hotspots.push({ ...h });
+      for (const h of b.mem.hotspots)
+        if (!a.mem.hotspots.some((o) => o.f === h.f && o.x === h.x && o.y === h.y))
+          a.mem.hotspots.push({ ...h });
     }
   }
 }

@@ -8,7 +8,7 @@ const CORNER_EPS = 1e-9;
 
 // Calls visit(tileIndex) for each tile strictly between the endpoints' tiles, and for both
 // neighbours at an exact corner. Stops and returns false if visit returns false.
-export function walkLine(W, ax, ay, bx, by, visit) {
+function walkLine(W, ax, ay, bx, by, visit) {
   if (ax > bx || (ax === bx && ay > by)) {
     [ax, ay, bx, by] = [bx, by, ax, ay];
   }

@@ -5,7 +5,9 @@ import { TUNABLES } from '../src/data/tunables.js';
 const rows = Object.entries(TUNABLES).map(
   ([k, t]) => `| \`${k}\` | ${t.value} | ${t.min} | ${t.max} | ${t.effect} |`,
 );
-const table = ['| Tunable | Default | Min | Max | Intended effect |', '|---|---|---|---|---|', ...rows].join('\n');
+const table = ['| Tunable | Default | Min | Max | Intended effect |', '|---|---|---|---|---|', ...rows].join(
+  '\n',
+);
 const path = new URL('../DESIGN.md', import.meta.url);
 const doc = readFileSync(path, 'utf8');
 const out = doc.replace(

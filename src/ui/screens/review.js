@@ -28,7 +28,14 @@ export function reviewScreen(app, { op, world }) {
   const map = new MapView(app, op.B);
   const side = h('div.sidebar', { style: { width: '380px', flexBasis: '380px' } });
   const bar = h('div.topbar');
-  const ui = { tab: 'story', t: outcome.time, rate: 0, cinematic: !app.settings.reducedMotion, replay: null, focus: null };
+  const ui = {
+    tab: 'story',
+    t: outcome.time,
+    rate: 0,
+    cinematic: !app.settings.reducedMotion,
+    replay: null,
+    focus: null,
+  };
 
   // Re-simulating is cheap, so seeking is just stepping; only going backwards restarts.
   function seek(t) {
@@ -49,12 +56,48 @@ export function reviewScreen(app, { op, world }) {
     clear(bar);
     bar.append(
       h('h2', op.title),
-      h('button.small', { id: 'btn-replay', class: ui.rate ? 'active' : '', onclick: cycleRate, tip: 'Play the replay. Click for faster, then off.' }, ui.rate ? `Playing ${ui.rate}x` : 'Play replay'),
-      h('button.small', { id: 'btn-restart', onclick: () => ((ui.rate = ui.rate || 1), seek(0), renderBar()) }, 'From the top'),
+      h(
+        'button.small',
+        {
+          id: 'btn-replay',
+          class: ui.rate ? 'active' : '',
+          onclick: cycleRate,
+          tip: 'Play the replay. Click for faster, then off.',
+        },
+        ui.rate ? `Playing ${ui.rate}x` : 'Play replay',
+      ),
+      h(
+        'button.small',
+        { id: 'btn-restart', onclick: () => ((ui.rate = ui.rate || 1), seek(0), renderBar()) },
+        'From the top',
+      ),
       h('span.mono', { id: 'replay-clock' }, clock(ui.t)),
-      h('input', { type: 'range', id: 'replay-scrub', min: 0, max: outcome.time, step: 0.5, value: ui.t, style: { flex: '1 1 200px' }, oninput: (e) => ((ui.rate = 0), seek(+e.target.value)) }),
-      h('label', { tip: 'Let the camera follow the action.' }, h('input', { type: 'checkbox', id: 'chk-cinematic', checked: ui.cinematic, onchange: (e) => ((ui.cinematic = e.target.checked), !ui.cinematic && map.fit()) }), 'Cinematic camera'),
-      h('button.primary', { id: 'btn-continue', onclick: leave }, op.kind === 'campaign' ? 'Back to the safehouse' : 'Done'),
+      h('input', {
+        type: 'range',
+        id: 'replay-scrub',
+        min: 0,
+        max: outcome.time,
+        step: 0.5,
+        value: ui.t,
+        style: { flex: '1 1 200px' },
+        oninput: (e) => ((ui.rate = 0), seek(+e.target.value)),
+      }),
+      h(
+        'label',
+        { tip: 'Let the camera follow the action.' },
+        h('input', {
+          type: 'checkbox',
+          id: 'chk-cinematic',
+          checked: ui.cinematic,
+          onchange: (e) => ((ui.cinematic = e.target.checked), !ui.cinematic && map.fit()),
+        }),
+        'Cinematic camera',
+      ),
+      h(
+        'button.primary',
+        { id: 'btn-continue', onclick: leave },
+        op.kind === 'campaign' ? 'Back to the safehouse' : 'Done',
+      ),
     );
   }
 
@@ -80,9 +123,35 @@ export function reviewScreen(app, { op, world }) {
       ['par', 'Against par'],
     ];
     if (report) tabs.push(['money', 'Aftermath']);
-    put(side, 
-      h('div.sec', h('div.big', { id: 'result', class: outcome.result === 'success' ? 'good' : outcome.result === 'failed' ? 'bad' : 'warn' }, RESULT_TEXT[outcome.result] ?? outcome.result), h('div', { id: 'headline' }, story.headline), earned.length > 0 && h('div.gold', earned.map((id) => ACHIEVEMENTS[id].label).join(', '))),
-      h('div.tabs', tabs.map(([id, label]) => h('button', { id: `tab-${id}`, class: ui.tab === id ? 'active' : '', onclick: () => ((ui.tab = id), renderSide()) }, label))),
+    put(
+      side,
+      h(
+        'div.sec',
+        h(
+          'div.big',
+          {
+            id: 'result',
+            class: outcome.result === 'success' ? 'good' : outcome.result === 'failed' ? 'bad' : 'warn',
+          },
+          RESULT_TEXT[outcome.result] ?? outcome.result,
+        ),
+        h('div', { id: 'headline' }, story.headline),
+        earned.length > 0 && h('div.gold', earned.map((id) => ACHIEVEMENTS[id].label).join(', ')),
+      ),
+      h(
+        'div.tabs',
+        tabs.map(([id, label]) =>
+          h(
+            'button',
+            {
+              id: `tab-${id}`,
+              class: ui.tab === id ? 'active' : '',
+              onclick: () => ((ui.tab = id), renderSide()),
+            },
+            label,
+          ),
+        ),
+      ),
       h('div.scroll.grow', { style: { padding: '8px 10px' } }, panels[ui.tab]()),
     );
   }
@@ -113,10 +182,16 @@ export function reviewScreen(app, { op, world }) {
 
   function guardsPanel() {
     const lanes = guardStateTimeline(world).filter((_, i) => !world.guards[i].unknown);
-    const c = h('canvas', { width: SWIM_WIDTH, height: Math.max(40, lanes.length * LANE_H + 4), id: 'swim', style: { width: `${SWIM_WIDTH}px`, maxWidth: '100%', cursor: 'pointer' }, onclick: (e) => {
-      const r = c.getBoundingClientRect();
-      seek(((e.clientX - r.left) / r.width) * outcome.time);
-    } });
+    const c = h('canvas', {
+      width: SWIM_WIDTH,
+      height: Math.max(40, lanes.length * LANE_H + 4),
+      id: 'swim',
+      style: { width: `${SWIM_WIDTH}px`, maxWidth: '100%', cursor: 'pointer' },
+      onclick: (e) => {
+        const r = c.getBoundingClientRect();
+        seek(((e.clientX - r.left) / r.width) * outcome.time);
+      },
+    });
     const g = c.getContext('2d');
     const pal = map.renderer.palette;
     const scale = c.width / Math.max(1, outcome.time);
@@ -129,12 +204,26 @@ export function reviewScreen(app, { op, world }) {
     });
     g.globalAlpha = 1;
     const seenBy = new Map();
-    for (const d of world.detections) if (d.guard !== undefined) seenBy.set(d.guard, (seenBy.get(d.guard) ?? 0) + 1);
+    for (const d of world.detections)
+      if (d.guard !== undefined) seenBy.set(d.guard, (seenBy.get(d.guard) ?? 0) + 1);
     return h(
       'div.col',
-      h('div.dim', 'One row per guard, across the whole run. Blue is routine; yellow, orange and red are curious, searching and alert. Click to jump.'),
+      h(
+        'div.dim',
+        'One row per guard, across the whole run. Blue is routine; yellow, orange and red are curious, searching and alert. Click to jump.',
+      ),
       c,
-      h('table.data', lanes.map((lane) => h('tr', h('td', `Guard ${lane.id + 1}`), h('td.dim', GUARD_TYPES[lane.type]?.label), h('td', seenBy.get(lane.id) ? h('span.bad', 'spotted you') : '')))),
+      h(
+        'table.data',
+        lanes.map((lane) =>
+          h(
+            'tr',
+            h('td', `Guard ${lane.id + 1}`),
+            h('td.dim', GUARD_TYPES[lane.type]?.label),
+            h('td', seenBy.get(lane.id) ? h('span.bad', 'spotted you') : ''),
+          ),
+        ),
+      ),
     );
   }
 
@@ -142,16 +231,56 @@ export function reviewScreen(app, { op, world }) {
     const par = op.par;
     const s = outcome.stats;
     if (!par) return h('div.dim', 'No par recorded for this target.');
-    const row = (label, you, best, lowerBetter = true, fmt = String) => h('tr', h('td', label), h('td', fmt(you)), h('td', fmt(best)), h('td', (lowerBetter ? you <= best : you >= best) ? h('span.good', 'Under par') : h('span.dim', `${fmt(Math.abs(you - best))} off`)));
+    const row = (label, you, best, lowerBetter = true, fmt = String) =>
+      h(
+        'tr',
+        h('td', label),
+        h('td', fmt(you)),
+        h('td', fmt(best)),
+        h(
+          'td',
+          (lowerBetter ? you <= best : you >= best)
+            ? h('span.good', 'Under par')
+            : h('span.dim', `${fmt(Math.abs(you - best))} off`),
+        ),
+      );
     return h(
       'div.col',
-      h('div.dim', 'The solver played this target in the same sim. Here is how you compare with its best clean runs.'),
-      h('table.data', h('tr', h('th', ''), h('th', 'You'), h('th', 'Par'), h('th', '')), row('Fastest clean', Math.round(outcome.time), Math.round(par.fastest.time), true, clock), row('Quietest (noise)', Math.round(s.noiseTotal), Math.round(par.quietest.noise))),
-      h('div', 'Fastest: ', h('strong', `by the ${par.fastest.entryKind}`), `, ${par.fastest.roles.join(', ')}, at a ${par.fastest.style} pace.`),
-      h('div', 'Quietest: ', h('strong', `by the ${par.quietest.entryKind}`), `, ${par.quietest.roles.join(', ')}, at a ${par.quietest.style} pace.`),
+      h(
+        'div.dim',
+        'The solver played this target in the same sim. Here is how you compare with its best clean runs.',
+      ),
+      h(
+        'table.data',
+        h('tr', h('th', ''), h('th', 'You'), h('th', 'Par'), h('th', '')),
+        row('Fastest clean', Math.round(outcome.time), Math.round(par.fastest.time), true, clock),
+        row('Quietest (noise)', Math.round(s.noiseTotal), Math.round(par.quietest.noise)),
+      ),
+      h(
+        'div',
+        'Fastest: ',
+        h('strong', `by the ${par.fastest.entryKind}`),
+        `, ${par.fastest.roles.join(', ')}, at a ${par.fastest.style} pace.`,
+      ),
+      h(
+        'div',
+        'Quietest: ',
+        h('strong', `by the ${par.quietest.entryKind}`),
+        `, ${par.quietest.roles.join(', ')}, at a ${par.quietest.style} pace.`,
+      ),
       op.approaches.length > 0 && h('div.dim', `The solver also got in by: ${op.approaches.join(', ')}.`),
       h('h3', 'Your numbers'),
-      h('table.data', [['Detections', s.detections], ['Alarms', s.alarms], ['Knockouts', s.kos], ['Camera footage', s.footage], ['Bodies found', s.bodiesFound], ['Civilians panicked', s.civiliansPanicked]].map(([k, v]) => h('tr', h('td', k), h('td', v)))),
+      h(
+        'table.data',
+        [
+          ['Detections', s.detections],
+          ['Alarms', s.alarms],
+          ['Knockouts', s.kos],
+          ['Camera footage', s.footage],
+          ['Bodies found', s.bodiesFound],
+          ['Civilians panicked', s.civiliansPanicked],
+        ].map(([k, v]) => h('tr', h('td', k), h('td', v))),
+      ),
     );
   }
 
@@ -160,7 +289,20 @@ export function reviewScreen(app, { op, world }) {
     return h(
       'div.col',
       { id: 'aftermath' },
-      h('table.data', h('tr', h('td', 'Loot, at street value'), h('td', money(r.rawValue))), outcome.getaway.chased && h('tr', h('td', 'Lost in the chase'), h('td.bad', `${Math.round(outcome.getaway.lostFraction * 100)}%`)), h('tr', h('td', 'From the fence'), h('td', money(r.fenced))), h('tr', h('td', 'The boss takes'), h('td', money(r.bossCut))), r.shares.map((s) => h('tr', h('td', s.name), h('td', money(s.share)))), h('tr', h('td', h('strong', 'To the kitty')), h('td.gold', h('strong', money(r.payout))))),
+      h(
+        'table.data',
+        h('tr', h('td', 'Loot, at street value'), h('td', money(r.rawValue))),
+        outcome.getaway.chased &&
+          h(
+            'tr',
+            h('td', 'Lost in the chase'),
+            h('td.bad', `${Math.round(outcome.getaway.lostFraction * 100)}%`),
+          ),
+        h('tr', h('td', 'From the fence'), h('td', money(r.fenced))),
+        h('tr', h('td', 'The boss takes'), h('td', money(r.bossCut))),
+        r.shares.map((s) => h('tr', h('td', s.name), h('td', money(s.share)))),
+        h('tr', h('td', h('strong', 'To the kitty')), h('td.gold', h('strong', money(r.payout)))),
+      ),
       h('div', `Heat +${r.heatGained}, reputation +${r.repGained}.`),
       r.lines.map((l) => h('div.warn', l)),
     );
@@ -208,7 +350,9 @@ export function reviewScreen(app, { op, world }) {
       renderBar();
       return;
     }
-    const key = story.lines.find((l) => l.severity >= 2 && l.x !== undefined && ui.t >= l.t - EVENT_LEAD && ui.t <= l.t + EVENT_HOLD);
+    const key = story.lines.find(
+      (l) => l.severity >= 2 && l.x !== undefined && ui.t >= l.t - EVENT_LEAD && ui.t <= l.t + EVENT_HOLD,
+    );
     if (ui.focus) {
       map.renderer.focus(ui.focus.x, ui.focus.y, CINEMATIC_ZOOM, CINEMATIC_EASE);
       ui.focusT = (ui.focusT ?? 0) + 1;
@@ -230,7 +374,12 @@ export function reviewScreen(app, { op, world }) {
   }
 }
 
-const RESULT_TEXT = { success: 'Clean getaway', partial: 'Partial score', escaped: 'Away, empty-handed', failed: 'Failed' };
+const RESULT_TEXT = {
+  success: 'Clean getaway',
+  partial: 'Partial score',
+  escaped: 'Away, empty-handed',
+  failed: 'Failed',
+};
 
 // Pay out once, the moment the run is reviewed.
 function settle(app, op, world) {
@@ -238,12 +387,14 @@ function settle(app, op, world) {
   if (op.kind === 'daily') {
     const key = op.B.seed.split('~')[0];
     const best = app.save.dailyBest[key];
-    if (outcome.result === 'success' && (!best || outcome.time < best.time)) app.save.dailyBest[key] = { time: outcome.time, value: outcome.value, clean: outcome.clean };
+    if (outcome.result === 'success' && (!best || outcome.time < best.time))
+      app.save.dailyBest[key] = { time: outcome.time, value: outcome.value, clean: outcome.clean };
     app.persist();
     return null;
   }
   if (op.kind === 'tutorial') {
-    if (outcome.result === 'success' && !app.save.tutorialDone.includes(op.lesson.index)) app.save.tutorialDone.push(op.lesson.index);
+    if (outcome.result === 'success' && !app.save.tutorialDone.includes(op.lesson.index))
+      app.save.tutorialDone.push(op.lesson.index);
     app.persist();
     return null;
   }
@@ -254,7 +405,12 @@ function settle(app, op, world) {
     const m = c.crew.find((x) => x.id === agent.id);
     if (m) m.loadout = { ...agent.tools };
   }
-  const report = applyAftermath(c, op.job, outcome, op.members.map((m) => m.id));
+  const report = applyAftermath(
+    c,
+    op.job,
+    outcome,
+    op.members.map((m) => m.id),
+  );
   delete app.save.plans[op.planKey];
   app.persist();
   return report;

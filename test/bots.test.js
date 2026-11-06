@@ -7,7 +7,9 @@ import { runStressTest, createStressState, stressSlice, stressReport } from '../
 import { explainRun, guardStateTimeline, firstCause } from '../src/analysis/explain.js';
 import { S } from '../src/planning/plan.js';
 
-const levels = ['bank', 'museum', 'mansion'].map((type) => generateLevel({ seed: 'bots', type, difficulty: 1 }));
+const levels = ['bank', 'museum', 'mansion'].map((type) =>
+  generateLevel({ seed: 'bots', type, difficulty: 1 }),
+);
 
 test('good bots: solver plans still mostly work under random timing and bad luck', () => {
   for (const L of levels) {
@@ -65,7 +67,8 @@ test('stress test slices match a single run, and report structure is complete', 
   const state = createStressState(L.B, s.members, s.plan, { runs: 12, seed: 'x' });
   while (!stressSlice(state, 5));
   assert.deepEqual(stressReport(state), whole);
-  for (const k of ['successRate', 'cleanRate', 'meanTime', 'causes', 'members', 'timeline']) assert.ok(k in whole);
+  for (const k of ['successRate', 'cleanRate', 'meanTime', 'causes', 'members', 'timeline'])
+    assert.ok(k in whole);
   assert.ok(whole.mostAtRisk);
 });
 

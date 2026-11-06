@@ -4,12 +4,17 @@ import { generateBuilding } from '../../src/buildings/generator.js';
 import { World } from '../../src/sim/world.js';
 import { createCrewAgent } from '../../src/crew/agent.js';
 import { followPath, hasPath, pathTo } from '../../src/sim/agent.js';
-import { nodeOf, nearestPassable } from '../../src/sim/pathfind.js';
+import { nearestPassable } from '../../src/sim/pathfind.js';
 import { WALKABLE, TILE } from '../../src/buildings/tiles.js';
 import { RANK, STATE } from '../../src/guards/guard.js';
 
 const openEverything = { canDoor: () => true, vents: false };
-const member = { id: 'x', name: 'Intruder', role: 'muscle', stats: { stealth: 3, speed: 3, nerve: 3, disguise: 1, strength: 3 } };
+const member = {
+  id: 'x',
+  name: 'Intruder',
+  role: 'muscle',
+  stats: { stealth: 3, speed: 3, nerve: 3, disguise: 1, strength: 3 },
+};
 
 // A permanent transit takes the intruder out of perception, so the scenario tests the guards'
 // reaction to the event alone, without them catching the intruder first.
@@ -30,7 +35,14 @@ function placeInside(world, c, room) {
 function walkToRoom(world, c, room, dt, speed) {
   if (!hasPath(c)) {
     const r = world.B.rooms[room];
-    const n = nearestPassable(world.grid, r.f, r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2), openEverything, 5);
+    const n = nearestPassable(
+      world.grid,
+      r.f,
+      r.x + Math.floor(r.w / 2),
+      r.y + Math.floor(r.h / 2),
+      openEverything,
+      5,
+    );
     if (n >= 0) pathTo(world, c, n, openEverything);
   }
   const res = followPath(world, c, speed, dt, () => true);
@@ -104,7 +116,15 @@ export const SCENARIOS = {
   },
 };
 
-const STILL_LIMIT = { patrol: 60, returning: 200, curious: 30, suspicious: 150, alert: 150, searching: 400, pursuing: 200 };
+const STILL_LIMIT = {
+  patrol: 60,
+  returning: 200,
+  curious: 30,
+  suspicious: 150,
+  alert: 150,
+  searching: 400,
+  pursuing: 200,
+};
 const OVERLAP_LIMIT = 5;
 
 export function watchGuards(world, problems) {
@@ -131,7 +151,11 @@ export function watchGuards(world, problems) {
         w.t = 0;
       }
       const limit = STILL_LIMIT[g.state];
-      if (limit && w.t > limit + (g.state === 'searching' ? world.tun.searchTime : 0) && g.state !== 'patrol') {
+      if (
+        limit &&
+        w.t > limit + (g.state === 'searching' ? world.tun.searchTime : 0) &&
+        g.state !== 'patrol'
+      ) {
         problems.push(`guard ${g.id} in ${g.state} for ${Math.round(w.t)} s`);
       }
       if (Math.hypot(g.x - w.x, g.y - w.y) > 0.05 || g.f !== w.f || g.transit) {
@@ -140,7 +164,8 @@ export function watchGuards(world, problems) {
         w.f = g.f;
         w.still = 0;
       } else w.still += dt;
-      const canIdleForever = g.post || g.state === STATE.POST || g.state === STATE.BREAK || RANK[g.state] === 9;
+      const canIdleForever =
+        g.post || g.state === STATE.POST || g.state === STATE.BREAK || RANK[g.state] === 9;
       if (!canIdleForever && g.state === STATE.PATROL && w.still > 120) {
         problems.push(`guard ${g.id} frozen on patrol`);
         w.still = 0;
@@ -173,21 +198,26 @@ export function runGuardScenario({ seed, type, scenario, seconds = 300, difficul
       ? (w, a, dt) => {
           script(w, a, dt, rt);
           a.low = a.posture === 'sneak';
-          a.moveFactor = a.posture === 'sneak' ? w.tun.sneakVisibility : a.posture === 'run' ? w.tun.runVisibility : 1;
+          a.moveFactor =
+            a.posture === 'sneak' ? w.tun.sneakVisibility : a.posture === 'run' ? w.tun.runVisibility : 1;
         }
       : null,
   });
   if (c) {
     const start = B.rooms.find((r) => r.kind === 'corridor' && r.f === B.ground) ?? B.rooms[0];
-    placeInside(world, c, scenario === 'hideCorner' ? (B.rooms.find((r) => !r.front && r.f === B.ground)?.id ?? start.id) : start.id);
+    placeInside(
+      world,
+      c,
+      scenario === 'hideCorner'
+        ? (B.rooms.find((r) => !r.front && r.f === B.ground)?.id ?? start.id)
+        : start.id,
+    );
     c.posture = 'walk';
   }
   const watch = watchGuards(world, problems);
-  const pinned = new Map();
   for (let i = 0; i < seconds / world.dt; i++) {
     world.step();
     watch();
-    for (const g of world.guards) pinned.set(g.id, g.state);
   }
   const events = world.events;
   return {
@@ -195,6 +225,5 @@ export function runGuardScenario({ seed, type, scenario, seconds = 300, difficul
     world,
     detected: events.some((e) => e.type === 'spotted'),
     caught: events.some((e) => e.type === 'captured'),
-    nodeUsed: nodeOf(world.grid, 0, 0, 0),
   };
 }

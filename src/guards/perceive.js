@@ -37,9 +37,22 @@ export function perceiveCrew(world, g, dt) {
       instant = false;
     }
     if (c.inCrowd) rate *= CROWD_COVER_FACTOR;
-    aw = instant ? 1 : Math.min(cap, aw + rate * dt);
+    // Close up, detection is very fast but still visibly builds, so a guard rounding a corner
+    // gives you a beat to react. Only touching is truly instant.
+    if (instant) rate = Math.max(rate, 1 / tun.pointBlankTime);
+    const touching = instant && s.dist <= tun.touchRange;
+    instant = touching;
+    aw = touching ? 1 : Math.min(cap, aw + rate * dt);
     if (aw > g.awareness[i] && g.awareness[i] < 0.01) {
-      world.log('glimpse', { actor: g.id, target: c.id, f: g.f, x: c.x, y: c.y, focused: s.focused, dist: round(s.dist) });
+      world.log('glimpse', {
+        actor: g.id,
+        target: c.id,
+        f: g.f,
+        x: c.x,
+        y: c.y,
+        focused: s.focused,
+        dist: round(s.dist),
+      });
     }
     g.awareness[i] = aw;
     g.mem.sawTarget.set(c.id, { f: c.f, x: c.x, y: c.y, t: world.t });
@@ -61,7 +74,8 @@ export function perceiveClues(world, g, dt) {
   for (const clue of world.clues) {
     if (clue.f !== g.f || g.mem.clues.has(clue.id)) continue;
     let noticed = false;
-    if (g.def.smellsBodies && clue.kind === 'body' && Math.hypot(clue.x - g.x, clue.y - g.y) <= 7) noticed = true;
+    if (g.def.smellsBodies && clue.kind === 'body' && Math.hypot(clue.x - g.x, clue.y - g.y) <= 7)
+      noticed = true;
     else if (clue.ownerGuard !== g.id) {
       const s = sightStrength(fl, grid.W, g.view, clue, tun);
       if (s.seen) {
@@ -83,8 +97,24 @@ export function deliverNoise(world, noise) {
     if (i < NOISE_FLOOR) continue;
     g.suspicion = Math.min(100, g.suspicion + tun.hearSuspicion * i * (noise.weight ?? 1));
     if (!g.stim || g.stim.kind === 'noise' || RANK[g.state] < 3) {
-      g.stim = { kind: 'noise', noise: noise.kind, f: noise.f, x: noise.x, y: noise.y, t: world.t, source: noise.source };
+      g.stim = {
+        kind: 'noise',
+        noise: noise.kind,
+        f: noise.f,
+        x: noise.x,
+        y: noise.y,
+        t: world.t,
+        source: noise.source,
+      };
     }
-    world.log('heard', { actor: g.id, noise: noise.kind, f: noise.f, x: noise.x, y: noise.y, intensity: round(i), source: noise.source });
+    world.log('heard', {
+      actor: g.id,
+      noise: noise.kind,
+      f: noise.f,
+      x: noise.x,
+      y: noise.y,
+      intensity: round(i),
+      source: noise.source,
+    });
   }
 }

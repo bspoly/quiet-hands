@@ -7,8 +7,7 @@ import { fullIntel, intelErrorRate } from '../campaign/casing.js';
 import { heatTuning } from '../campaign/campaign.js';
 import { T } from '../data/tunables.js';
 import { standardMember } from '../crew/members.js';
-import { BUILDING_TYPES, DIFFICULTIES } from '../data/buildingTypes.js';
-import { MODIFIERS } from '../data/modifiers.js';
+import { BUILDING_TYPES } from '../data/buildingTypes.js';
 
 export async function buildMission(app, spec) {
   const done = app.busy('Scouting the target...');
@@ -44,13 +43,18 @@ export async function buildMission(app, spec) {
 }
 
 export function rosterOfRoles() {
-  return ['planner', 'safecracker', 'hacker', 'face', 'muscle', 'driver', 'climber', 'inside'].map((r) => standardMember(r));
+  return ['planner', 'safecracker', 'hacker', 'face', 'muscle', 'driver', 'climber', 'inside'].map((r) =>
+    standardMember(r),
+  );
 }
 
 export function setCrew(op, ids) {
   const old = op.plan;
   op.members = ids.map((id) => op.roster.find((m) => m.id === id)).filter(Boolean);
-  const plan = createPlan(op.B.seed, op.members.map((m) => m.id));
+  const plan = createPlan(
+    op.B.seed,
+    op.members.map((m) => m.id),
+  );
   if (old) for (const id of plan.crew) if (old.lanes[id]) plan.lanes[id] = old.lanes[id];
   op.plan = plan;
 }
@@ -62,12 +66,25 @@ export function campaignTuning(app) {
 
 // What the planner's previews and stress tests run against: only what intel has found.
 export function beliefOptions(op) {
-  return { believed: op.intel, knownSensors: new Set(op.intel.sensors), tuning: op.tuning, freePlacement: op.freePlacement, hardMode: op.hardMode };
+  return {
+    believed: op.intel,
+    knownSensors: new Set(op.intel.sensors),
+    tuning: op.tuning,
+    freePlacement: op.freePlacement,
+    hardMode: op.hardMode,
+  };
 }
 
 // The real thing. Known plates are avoided; the rest is a nasty surprise.
-export function realOptions(op, variation, orders) {
-  return { variation, orders, knownSensors: new Set(op.intel.sensors), tuning: op.tuning, freePlacement: op.freePlacement, hardMode: op.hardMode };
+function realOptions(op, variation, orders) {
+  return {
+    variation,
+    orders,
+    knownSensors: new Set(op.intel.sensors),
+    tuning: op.tuning,
+    freePlacement: op.freePlacement,
+    hardMode: op.hardMode,
+  };
 }
 
 export function startReal(op, variation, orders = []) {
@@ -75,14 +92,12 @@ export function startReal(op, variation, orders = []) {
 }
 
 export function stressOptions(op, runs) {
-  return { runs, seed: `${op.B.seed}/plan`, intelErrorRate: intelErrorRate(op.B, op.intel, T.intelErrorRate), runOptions: beliefOptions(op) };
-}
-
-export function describeTarget(B, job) {
-  const parts = [`${BUILDING_TYPES[B.type].label}`, DIFFICULTIES[B.difficulty]?.label, `${B.floors.length} floor${B.floors.length > 1 ? 's' : ''}`];
-  if (job) parts.push(`deadline in ${job.daysLeft ?? '?'} days`);
-  for (const m of B.modifiers) parts.push(MODIFIERS[m].label);
-  return parts.filter(Boolean).join(', ');
+  return {
+    runs,
+    seed: `${op.B.seed}/plan`,
+    intelErrorRate: intelErrorRate(op.B, op.intel, T.intelErrorRate),
+    runOptions: beliefOptions(op),
+  };
 }
 
 export function saveKeyFor(op) {

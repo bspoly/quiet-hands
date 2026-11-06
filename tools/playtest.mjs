@@ -44,7 +44,10 @@ const clickTile = async (f, x, y) => {
       map.setFloor(f);
       const r = map.canvas.getBoundingClientRect();
       const { cam } = map.renderer;
-      return { x: r.left + r.width / 2 + (x + 0.5 - cam.x) * cam.zoom, y: r.top + r.height / 2 + (y + 0.5 - cam.y) * cam.zoom };
+      return {
+        x: r.left + r.width / 2 + (x + 0.5 - cam.x) * cam.zoom,
+        y: r.top + r.height / 2 + (y + 0.5 - cam.y) * cam.zoom,
+      };
     },
     { f, x, y },
   );
@@ -165,7 +168,10 @@ try {
   await page.click('#btn-pause');
   await shot('17-exec-paused');
   step('Live order by clicking the map');
-  const liveAt = await page.evaluate(() => { const c = window.__qh.s.world.crew[0]; return { f: c.f, x: Math.floor(c.x) + 1, y: Math.floor(c.y) }; });
+  const liveAt = await page.evaluate(() => {
+    const c = window.__qh.s.world.crew[0];
+    return { f: c.f, x: Math.floor(c.x) + 1, y: Math.floor(c.y) };
+  });
   await clickTile(liveAt.f, liveAt.x, liveAt.y);
   await page.waitForSelector('.ctx');
   await shot('17b-live-order');

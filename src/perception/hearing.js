@@ -8,7 +8,15 @@ const DIAG = 1.4143; // Just above sqrt(2), keeping cost >= Euclidean distance.
 
 export function createNoiseField(grid) {
   const n = grid.W * grid.H * grid.floors.length;
-  return { cost: new Float32Array(n), stamp: new Uint32Array(n), gen: 0, heap: new MinHeap(512), radius: 0, W: grid.W, H: grid.H };
+  return {
+    cost: new Float32Array(n),
+    stamp: new Uint32Array(n),
+    gen: 0,
+    heap: new MinHeap(512),
+    radius: 0,
+    W: grid.W,
+    H: grid.H,
+  };
 }
 
 function enterCost(fl, i, doors, tun) {
@@ -69,7 +77,8 @@ export function propagateNoise(field, grid, f, x, y, radius, tun) {
       const mx = nx + dx;
       const my = ny + dy;
       if (mx < 0 || my < 0 || mx >= W || my >= H) continue;
-      if (enterCost(fl, ny * W + mx, grid.doors, tun) > 1 || enterCost(fl, my * W + nx, grid.doors, tun) > 1) continue;
+      if (enterCost(fl, ny * W + mx, grid.doors, tun) > 1 || enterCost(fl, my * W + nx, grid.doors, tun) > 1)
+        continue;
       const j = my * W + mx;
       relax(nf * layer + j, c + DIAG * enterCost(fl, j, grid.doors, tun));
     }

@@ -280,7 +280,8 @@ export class Renderer {
     const known = new Uint8Array(W * B.H);
     const fl = B.floors[f];
     if (!intel) return known.fill(1);
-    for (let i = 0; i < known.length; i++) if (fl.tiles[i] === TILE.OUTSIDE || fl.tiles[i] === TILE.VOID) known[i] = 1;
+    for (let i = 0; i < known.length; i++)
+      if (fl.tiles[i] === TILE.OUTSIDE || fl.tiles[i] === TILE.VOID) known[i] = 1;
     const fp = B.footprint;
     if (intel.exterior && f === B.ground) {
       for (let x = fp.x; x < fp.x + fp.w; x++) {
@@ -295,7 +296,9 @@ export class Renderer {
     for (const id of intel.rooms) {
       const r = B.rooms[id];
       if (!r || r.f !== f) continue;
-      for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) if (x >= 0 && y >= 0 && x < W && y < B.H) known[idx(W, x, y)] = 1;
+      for (let y = r.y - 1; y <= r.y + r.h; y++)
+        for (let x = r.x - 1; x <= r.x + r.w; x++)
+          if (x >= 0 && y >= 0 && x < W && y < B.H) known[idx(W, x, y)] = 1;
     }
     return known;
   }
@@ -330,7 +333,13 @@ export class Renderer {
     if (!state.live) return known;
     if (known) return true;
     const fl = state.world.grid.floors[g.f];
-    return state.world.crew.some((c) => c.active && c.f === g.f && Math.hypot(c.x - g.x, c.y - g.y) <= CREW_VIEW && lineOfSight(fl, state.world.grid.W, c.x, c.y, g.x, g.y));
+    return state.world.crew.some(
+      (c) =>
+        c.active &&
+        c.f === g.f &&
+        Math.hypot(c.x - g.x, c.y - g.y) <= CREW_VIEW &&
+        lineOfSight(fl, state.world.grid.W, c.x, c.y, g.x, g.y),
+    );
   }
 
   // Doors and containers show the lock the crew believes is there.
@@ -345,7 +354,9 @@ export class Renderer {
       else if (lockType === 'biometric' || lockType === 'keycard') color = p.doorSecure;
       else if (lockType === 'pin') color = p.doorLocked;
       ctx.fillStyle = color;
-      const horiz = this.B.floors[f].tiles[idx(this.B.W, d.x - 1, d.y)] === TILE.WALL || this.B.floors[f].tiles[idx(this.B.W, d.x + 1, d.y)] === TILE.WALL;
+      const horiz =
+        this.B.floors[f].tiles[idx(this.B.W, d.x - 1, d.y)] === TILE.WALL ||
+        this.B.floors[f].tiles[idx(this.B.W, d.x + 1, d.y)] === TILE.WALL;
       if (d.open || d.destroyed) {
         ctx.globalAlpha = 0.5;
         if (horiz) ctx.fillRect(d.x + 0.02, d.y + 0.05, 0.14, 0.9);
@@ -353,7 +364,12 @@ export class Renderer {
         ctx.globalAlpha = 1;
       } else if (horiz) ctx.fillRect(d.x + 0.05, d.y + 0.34, 0.9, 0.32);
       else ctx.fillRect(d.x + 0.34, d.y + 0.05, 0.32, 0.9);
-      if (known && lockType !== 'none' && this.cam.zoom >= LOD_FAR && !(d.open || d.destroyed || d.unlocked)) {
+      if (
+        known &&
+        lockType !== 'none' &&
+        this.cam.zoom >= LOD_FAR &&
+        !(d.open || d.destroyed || d.unlocked)
+      ) {
         ctx.fillStyle = '#04101c';
         ctx.font = '0.42px system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -387,8 +403,18 @@ export class Renderer {
     if (this.lastEventIdx > world.events.length) this.lastEventIdx = 0;
     for (; this.lastEventIdx < world.events.length; this.lastEventIdx++) {
       const e = world.events[this.lastEventIdx];
-      if (e.type === 'noise' && e.kind !== 'footstep') this.noises.push({ f: e.f, x: e.x + 0.5, y: e.y + 0.5, r: e.radius, t0: this.time, kind: e.kind });
-      else if (e.type === 'noise' && this.opts.showNoise) this.noises.push({ f: e.f, x: e.x + 0.5, y: e.y + 0.5, r: e.radius, t0: this.time, kind: e.kind, small: true });
+      if (e.type === 'noise' && e.kind !== 'footstep')
+        this.noises.push({ f: e.f, x: e.x + 0.5, y: e.y + 0.5, r: e.radius, t0: this.time, kind: e.kind });
+      else if (e.type === 'noise' && this.opts.showNoise)
+        this.noises.push({
+          f: e.f,
+          x: e.x + 0.5,
+          y: e.y + 0.5,
+          r: e.radius,
+          t0: this.time,
+          kind: e.kind,
+          small: true,
+        });
     }
     if (this.noises.length > 80) this.noises.splice(0, this.noises.length - 80);
   }
@@ -406,7 +432,14 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, canvas.width / 2 - this.cam.x * zoom * dpr, canvas.height / 2 - this.cam.y * zoom * dpr);
+    ctx.setTransform(
+      dpr * zoom,
+      0,
+      0,
+      dpr * zoom,
+      canvas.width / 2 - this.cam.x * zoom * dpr,
+      canvas.height / 2 - this.cam.y * zoom * dpr,
+    );
 
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.floorLayer(f), 0, 0, B.W, B.H);
@@ -428,7 +461,17 @@ export class Renderer {
           const a = { f: g.f, x: pos.x, y: pos.y };
           const color = coneColor(p, g.state);
           this.drawCone(ctx, world.grid, a, g.dir, g.view.peripheralFov, g.view.range, color, 0.1, rays);
-          this.drawCone(ctx, world.grid, a, g.dir, g.view.focusFov, g.view.range, color, 0.2, Math.ceil(rays / 2));
+          this.drawCone(
+            ctx,
+            world.grid,
+            a,
+            g.dir,
+            g.view.focusFov,
+            g.view.range,
+            color,
+            0.2,
+            Math.ceil(rays / 2),
+          );
         }
       }
       this.drawSmoke(ctx, world, f);
@@ -555,7 +598,18 @@ export class Renderer {
     for (const cam of world.cameras) {
       if (cam.f !== f || cam.unknown || (known && !known.has(cam.id) && !state.reveal)) continue;
       const live = cam.state === 'on' && !world.powerOut;
-      if (live) this.drawCone(ctx, world.grid, cam, cam.dirNow, cam.view.focusFov, cam.view.range, p.camera, 0.09, rays);
+      if (live)
+        this.drawCone(
+          ctx,
+          world.grid,
+          cam,
+          cam.dirNow,
+          cam.view.focusFov,
+          cam.view.range,
+          p.camera,
+          0.09,
+          rays,
+        );
       ctx.fillStyle = live ? p.camera : p.label;
       ctx.beginPath();
       ctx.arc(cam.x, cam.y, 0.2, 0, Math.PI * 2);
@@ -638,10 +692,30 @@ export class Renderer {
     }
   }
 
+  // A guard out of sight but close enough to hear: footsteps through the wall.
+  drawHeard(ctx, world, g, p) {
+    if (
+      !world.crew.some(
+        (c) => c.active && c.f === g.f && Math.hypot(c.x - g.x, c.y - g.y) <= world.tun.crewHearGuard,
+      )
+    )
+      return;
+    const pulse = this.opts.reducedMotion ? 0.5 : (this.time * 1.4) % 1;
+    ctx.strokeStyle = withAlpha(p.ghost, 0.75 * (1 - pulse));
+    ctx.lineWidth = 0.07;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, 0.25 + pulse * 1.1, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   drawGuards(ctx, state, world, f, alpha) {
     const { palette: p } = this;
     for (const g of world.guards) {
-      if (g.f !== f || g.transit || !this.guardVisible(state, g)) continue;
+      if (g.f !== f || g.transit) continue;
+      if (!this.guardVisible(state, g)) {
+        if (state.live && !g.disabled) this.drawHeard(ctx, world, g, p);
+        continue;
+      }
       const pos = this.lerp(g, alpha);
       const color = g.type === 'dog' ? p.dog : g.type === 'police' ? p.police : p.guardBody;
       if (g.disabled) {

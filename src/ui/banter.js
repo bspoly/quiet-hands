@@ -1,8 +1,16 @@
 // Crew chatter driven by events. Picks from a line table using the event's own values, so it
 // repeats exactly in a replay and needs no randomness of its own.
 const LINES = {
-  entryOpened: ['We are in. Keep your voices down.', 'Inside. Nobody breathe.', 'Through. That was the easy part.'],
-  lootTaken: ['Got it. Heavier than it looks.', 'That is the bit we came for.', 'Bagged. Now we leave, politely.'],
+  entryOpened: [
+    'We are in. Keep your voices down.',
+    'Inside. Nobody breathe.',
+    'Through. That was the easy part.',
+  ],
+  lootTaken: [
+    'Got it. Heavier than it looks.',
+    'That is the bit we came for.',
+    'Bagged. Now we leave, politely.',
+  ],
   evade: ['Back, back. Someone is coming.', 'Hold on. Not this way.', 'Shadow. Get in the shadow.'],
   glimpse: ['I think that one looked over.', 'Do not move.', 'Was that at me?'],
   spotted: ['They have seen me!', 'Blown! I am blown!', 'So much for quiet.'],

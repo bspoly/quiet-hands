@@ -12,7 +12,7 @@ import { CARRY_SLOTS } from '../data/loot.js';
 const TRANQ_RANGE = 6;
 const BEHIND_ARC = 1.9;
 const THROW_RANGE = 10;
-export const LOOP_RANGE = 12;
+const LOOP_RANGE = 12;
 export const REACH = 1.75;
 const HIDE_TIME = 8;
 const HACK_NOISE = 0;
@@ -38,7 +38,18 @@ export function resolveRef(world, ref) {
   if (!ref || typeof ref !== 'string') return null;
   const [kind, idStr] = ref.split(':');
   const id = Number(idStr);
-  const list = { door: world.doors, guard: world.guards, camera: world.cameras, loot: world.loot, panel: world.panels, container: world.containers, window: world.windows, key: world.keys, civ: world.civilians, entry: world.entries }[kind];
+  const list = {
+    door: world.doors,
+    guard: world.guards,
+    camera: world.cameras,
+    loot: world.loot,
+    panel: world.panels,
+    container: world.containers,
+    window: world.windows,
+    key: world.keys,
+    civ: world.civilians,
+    entry: world.entries,
+  }[kind];
   if (kind === 'key') return world.keys.find((k) => k.id === idStr) ?? null;
   if (!list || !Number.isInteger(id)) return null;
   return list[id] ?? null;
@@ -90,11 +101,26 @@ function openSpec(world, c, method, lock) {
     case 'open':
       return { time: 0, noise: 0, kind: method };
     case 'pick':
-      return { time: skillTime(tun, tun.pickTimePerLevel * level, s.lockpick, c.member, 'pick'), noise: tun.noiseLockpick, kind: method, suspicious: true };
+      return {
+        time: skillTime(tun, tun.pickTimePerLevel * level, s.lockpick, c.member, 'pick'),
+        noise: tun.noiseLockpick,
+        kind: method,
+        suspicious: true,
+      };
     case 'crack':
-      return { time: skillTime(tun, tun.crackTimePerLevel * level, s.lockpick, c.member, 'crack'), noise: tun.noiseLockpick, kind: method, suspicious: true };
+      return {
+        time: skillTime(tun, tun.crackTimePerLevel * level, s.lockpick, c.member, 'crack'),
+        noise: tun.noiseLockpick,
+        kind: method,
+        suspicious: true,
+      };
     case 'hack':
-      return { time: skillTime(tun, tun.hackTimePerLevel * level, s.hack, c.member, 'hack'), noise: HACK_NOISE, kind: method, suspicious: true };
+      return {
+        time: skillTime(tun, tun.hackTimePerLevel * level, s.hack, c.member, 'hack'),
+        noise: HACK_NOISE,
+        kind: method,
+        suspicious: true,
+      };
     case 'drill':
       return { time: tun.drillTime, noise: tun.noiseDrill, kind: method, suspicious: true };
     case 'thermite':
@@ -149,22 +175,51 @@ export function describeAction(world, c, step) {
       return describeTranq(world, c, target);
     case 'tie':
       if (!target?.disabled) return fail('target is not down');
-      return { ok: true, time: tun.tieTime, noise: 0, kind: action, suspicious: true, finish: () => (target.disabled.until = null) };
+      return {
+        ok: true,
+        time: tun.tieTime,
+        noise: 0,
+        kind: action,
+        suspicious: true,
+        finish: () => (target.disabled.until = null),
+      };
     case 'hide':
       if (!target?.disabled) return fail('target is not down');
-      return { ok: true, time: HIDE_TIME, noise: 0, kind: action, suspicious: true, finish: () => hideBody(world, c, target) };
+      return {
+        ok: true,
+        time: HIDE_TIME,
+        noise: 0,
+        kind: action,
+        suspicious: true,
+        finish: () => hideBody(world, c, target),
+      };
     case 'loop':
       if (!target || target.state === undefined) return fail('no camera');
       if (!hasTool(c, 'loopbox')) return fail('no loop box');
-      if (target.f !== c.f || Math.hypot(target.x - c.x, target.y - c.y) > LOOP_RANGE) return fail('too far from the camera');
-      return { ok: true, time: skillTime(tun, tun.hackTimePerLevel, c.member.stats.hack, c.member, 'hack'), noise: 0, kind: action, suspicious: true, finish: () => loopCamera(world, c, target) };
+      if (target.f !== c.f || Math.hypot(target.x - c.x, target.y - c.y) > LOOP_RANGE)
+        return fail('too far from the camera');
+      return {
+        ok: true,
+        time: skillTime(tun, tun.hackTimePerLevel, c.member.stats.hack, c.member, 'hack'),
+        noise: 0,
+        kind: action,
+        suspicious: true,
+        finish: () => loopCamera(world, c, target),
+      };
     case 'disarm':
       return describePanel(world, c, target);
     case 'loopAll':
       return describeHub(world, c, target);
     case 'breaker':
       if (target?.kind !== 'breaker') return fail('no breaker');
-      return { ok: true, time: 3, noise: 2, kind: action, suspicious: true, finish: () => pullBreaker(world, c, target) };
+      return {
+        ok: true,
+        time: 3,
+        noise: 2,
+        kind: action,
+        suspicious: true,
+        finish: () => pullBreaker(world, c, target),
+      };
     case 'emp':
     case 'smoke':
     case 'jam':
@@ -217,18 +272,43 @@ function finishOpen(world, c, target, method) {
       world.raiseAlarm(c.id, 'display case', { f: target.f, x: target.x, y: target.y });
     }
   }
-  world.log('opened', { actor: c.id, method, f: target.f, x: target.x, y: target.y, thing: target.rooms ? 'door' : target.kind });
+  world.log('opened', {
+    actor: c.id,
+    method,
+    f: target.f,
+    x: target.x,
+    y: target.y,
+    thing: target.rooms ? 'door' : target.kind,
+  });
 }
 
 function describeGrab(world, c, target) {
   if (!target) return fail('no such loot');
   if (target.taken) return done('already taken');
-  const container = target.containerId !== null && target.containerId !== undefined ? world.containers[target.containerId] : null;
-  if (container && !container.open && isLocked(container)) return fail(`the ${container.kind} is still locked`);
-  if (target.kind === 'person') return { ok: true, time: world.tun.grabTime * 2, noise: 0, kind: 'grab', finish: () => grabPerson(world, c, target) };
+  const container =
+    target.containerId !== null && target.containerId !== undefined
+      ? world.containers[target.containerId]
+      : null;
+  if (container && !container.open && isLocked(container))
+    return fail(`the ${container.kind} is still locked`);
+  if (target.kind === 'person')
+    return {
+      ok: true,
+      time: world.tun.grabTime * 2,
+      noise: 0,
+      kind: 'grab',
+      finish: () => grabPerson(world, c, target),
+    };
   const used = c.carrying.reduce((sum, id) => sum + world.loot[id].size, 0);
   if (used + target.size > CARRY_SLOTS) return fail('hands are full');
-  return { ok: true, time: world.tun.grabTime, noise: 0, kind: 'grab', suspicious: true, finish: () => takeLoot(world, c, target, container) };
+  return {
+    ok: true,
+    time: world.tun.grabTime,
+    noise: 0,
+    kind: 'grab',
+    suspicious: true,
+    finish: () => takeLoot(world, c, target, container),
+  };
 }
 
 function takeLoot(world, c, l, container) {
@@ -299,7 +379,15 @@ function describeKo(world, c, g) {
   const fromBehind = angleDiff(toCrew, g.dir) >= BEHIND_ARC;
   if (RANK[g.state] >= RANK[STATE.ALERT] && s.strength < 4) return fail('guard is ready for you');
   const time = skillTime(tun, tun.koTime * (fromBehind ? 1 : 2.5), s.strength, c.member, 'ko');
-  return { ok: true, time, noise: tun.noiseKo, kind: 'ko', suspicious: true, loudAtEnd: true, finish: () => finishKo(world, c, g) };
+  return {
+    ok: true,
+    time,
+    noise: tun.noiseKo,
+    kind: 'ko',
+    suspicious: true,
+    loudAtEnd: true,
+    finish: () => finishKo(world, c, g),
+  };
 }
 
 function finishKo(world, c, g) {
@@ -400,7 +488,8 @@ function describeThrown(world, c, step, action) {
   if (!pos || pos.f === undefined) return fail('no position');
   const tool = { emp: 'emp', smoke: 'smoke', jam: 'jammer', distract: 'noisemaker' }[action];
   if (!hasTool(c, tool)) return fail(`no ${tool} left`);
-  if (pos.f !== c.f || Math.hypot(pos.x + 0.5 - c.x, pos.y + 0.5 - c.y) > THROW_RANGE) return fail('too far to throw');
+  if (pos.f !== c.f || Math.hypot(pos.x + 0.5 - c.x, pos.y + 0.5 - c.y) > THROW_RANGE)
+    return fail('too far to throw');
   return {
     ok: true,
     time: 1,
@@ -435,7 +524,8 @@ function applyThrown(world, c, action, pos) {
       if (Math.hypot(sx - x, sy - y) <= tun.empRadius) s.armed = false;
     }
     for (const d of world.doors) {
-      if (d.f === f && d.lock.type === 'keycard' && Math.hypot(d.x - x, d.y - y) <= tun.empRadius) d.unlocked = true;
+      if (d.f === f && d.lock.type === 'keycard' && Math.hypot(d.x - x, d.y - y) <= tun.empRadius)
+        d.unlocked = true;
     }
   } else if (action === 'smoke') {
     const tiles = [];

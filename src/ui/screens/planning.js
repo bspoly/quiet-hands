@@ -5,7 +5,7 @@ import { put, h, clear, clock, pct, money, selectEl } from '../dom.js';
 import { MapView, contextMenu } from '../mapView.js';
 import { actionsAt } from '../mapActions.js';
 import { createRun, runToEnd } from '../../sim/engine.js';
-import { S, createPlan, TRIGGER_KINDS, MODES, CONTINGENCY_EVENTS, sanitizePlan } from '../../planning/plan.js';
+import { S, TRIGGER_KINDS, MODES, CONTINGENCY_EVENTS, sanitizePlan } from '../../planning/plan.js';
 import { explainRun } from '../../analysis/explain.js';
 import { evaluateStress } from '../../campaign/achievements.js';
 import { runStress } from '../clients.js';
@@ -27,8 +27,22 @@ const UNREACHED_S = 12;
 const FRAGILE_WARN = 0.05;
 const FRAGILE_BAD = 0.15;
 const PLAY_RATES = [1, 4, 16];
-const TRIGGER_LABELS = { now: 'Straight away', at: 'At a set time', signal: 'On a signal', clear: 'When nobody is looking', guardLeaves: 'When a guard moves off', cameraAway: 'When a camera looks away', after: 'After a delay' };
-const EVENT_LABELS = { spotted: 'If spotted', alarm: 'If the alarm goes off', police: 'If police are called', teammateDown: 'If a teammate is caught', stepFailed: 'If a step fails' };
+const TRIGGER_LABELS = {
+  now: 'Straight away',
+  at: 'At a set time',
+  signal: 'On a signal',
+  clear: 'When nobody is looking',
+  guardLeaves: 'When a guard moves off',
+  cameraAway: 'When a camera looks away',
+  after: 'After a delay',
+};
+const EVENT_LABELS = {
+  spotted: 'If spotted',
+  alarm: 'If the alarm goes off',
+  police: 'If police are called',
+  teammateDown: 'If a teammate is caught',
+  stepFailed: 'If a step fails',
+};
 
 export function planningScreen(app, { op }) {
   if (!op.plan) {
@@ -148,7 +162,8 @@ export function planningScreen(app, { op }) {
   function seek(t) {
     ui.scrubT = t;
     const tick = Math.round(t / T.tick);
-    if (!scrubWorld || scrubWorld.tick > tick) scrubWorld = createRun(op.B, op.members, op.plan, { ...beliefOptions(op), variation: 'preview' });
+    if (!scrubWorld || scrubWorld.tick > tick)
+      scrubWorld = createRun(op.B, op.members, op.plan, { ...beliefOptions(op), variation: 'preview' });
     while (scrubWorld.tick < tick && !scrubWorld.outcome) scrubWorld.step();
     updateHead();
   }
@@ -172,7 +187,10 @@ export function planningScreen(app, { op }) {
     const m = member();
     if (!m) return app.toast('Pick a crew member first.', 'bad');
     const guards = (scrubWorld?.guards ?? []).filter((g) => !g.unknown && (op.intel.guards[g.id] ?? 0) >= 1);
-    const sections = actionsAt(op, m, f, x, y, { guards, mode: 'sneak' }).map((s) => ({ title: s.title, items: s.items.map((it) => ({ ...it, run: () => addSteps(it.steps()) })) }));
+    const sections = actionsAt(op, m, f, x, y, { guards, mode: 'sneak' }).map((s) => ({
+      title: s.title,
+      items: s.items.map((it) => ({ ...it, run: () => addSteps(it.steps()) })),
+    }));
     if (!sections.length) return;
     contextMenu(e.clientX, e.clientY, sections);
   }
@@ -180,13 +198,16 @@ export function planningScreen(app, { op }) {
   function renderLeft() {
     clear(left);
     const inCrew = new Set(op.members.map((m) => m.id));
-    put(left, 
+    put(
+      left,
       h(
         'div.sec',
         h('h3', op.title),
         h(
           'div.dim',
-          op.kind === 'campaign' ? 'Plan against what you found. The dark parts of the map could hold anything.' : 'Everything on this target is known.',
+          op.kind === 'campaign'
+            ? 'Plan against what you found. The dark parts of the map could hold anything.'
+            : 'Everything on this target is known.',
         ),
         op.kind === 'campaign' && h('div', 'Intel: ', pct(intelCoverage(op.B, op.intel))),
       ),
@@ -200,9 +221,33 @@ export function planningScreen(app, { op }) {
             const on = inCrew.has(m.id);
             return h(
               'div.crewcard',
-              { class: `${ui.selected === m.id ? 'sel' : ''} ${on ? '' : 'out'}`, 'data-member': m.id, tip: `${ROLES[m.role]?.desc ?? ''} Kit: ${Object.keys(m.loadout).filter((t) => m.loadout[t] > 0).map((t) => TOOLS[t]?.label ?? t).join(', ') || 'none'}.`, onclick: () => selectMember(m) },
+              {
+                class: `${ui.selected === m.id ? 'sel' : ''} ${on ? '' : 'out'}`,
+                'data-member': m.id,
+                tip: `${ROLES[m.role]?.desc ?? ''} Kit: ${
+                  Object.keys(m.loadout)
+                    .filter((t) => m.loadout[t] > 0)
+                    .map((t) => TOOLS[t]?.label ?? t)
+                    .join(', ') || 'none'
+                }.`,
+                onclick: () => selectMember(m),
+              },
               h('div.row', h('strong', m.name), h('span.chip.right', ROLES[m.role]?.label ?? m.role)),
-              h('div.row', on ? h('button.small', { onclick: (e) => (e.stopPropagation(), toggleCrew(m, false)) }, 'Bench') : h('button.small', { class: 'primary', onclick: (e) => (e.stopPropagation(), toggleCrew(m, true)) }, 'Add to crew'), on && h('span.dim', `${op.plan.lanes[m.id]?.steps.length ?? 0} steps`)),
+              h(
+                'div.row',
+                on
+                  ? h(
+                      'button.small',
+                      { onclick: (e) => (e.stopPropagation(), toggleCrew(m, false)) },
+                      'Bench',
+                    )
+                  : h(
+                      'button.small',
+                      { class: 'primary', onclick: (e) => (e.stopPropagation(), toggleCrew(m, true)) },
+                      'Add to crew',
+                    ),
+                on && h('span.dim', `${op.plan.lanes[m.id]?.steps.length ?? 0} steps`),
+              ),
             );
           }),
         ),
@@ -211,13 +256,27 @@ export function planningScreen(app, { op }) {
         h(
           'div.sec',
           h('h3', 'Sandbox'),
-          h('button', { id: 'btn-place', class: ui.placing ? 'active' : '', onclick: () => ((ui.placing = !ui.placing), renderLeft()), tip: 'Click the map to start this crew member anywhere.' }, 'Place crew member'),
-          member() && h('div.row', { style: { marginTop: '6px' } }, selectEl([['', 'Give any tool...'], ...TOOL_IDS.map((t) => [t, TOOLS[t].label])], '', (t) => {
-            if (!t) return;
-            Object.assign(member().loadout, { [t]: (member().loadout[t] ?? 0) + makeLoadout([t])[t] });
-            renderAll();
-            schedulePreview();
-          })),
+          h(
+            'button',
+            {
+              id: 'btn-place',
+              class: ui.placing ? 'active' : '',
+              onclick: () => ((ui.placing = !ui.placing), renderLeft()),
+              tip: 'Click the map to start this crew member anywhere.',
+            },
+            'Place crew member',
+          ),
+          member() &&
+            h(
+              'div.row',
+              { style: { marginTop: '6px' } },
+              selectEl([['', 'Give any tool...'], ...TOOL_IDS.map((t) => [t, TOOLS[t].label])], '', (t) => {
+                if (!t) return;
+                Object.assign(member().loadout, { [t]: (member().loadout[t] ?? 0) + makeLoadout([t])[t] });
+                renderAll();
+                schedulePreview();
+              }),
+            ),
         ),
       h(
         'div.sec',
@@ -225,17 +284,94 @@ export function planningScreen(app, { op }) {
         h(
           'div.col',
           { style: { gap: '4px' } },
-          h('button', { tip: 'Add a pause, or a wait for something to happen.', onclick: () => addSteps([S.wait({ kind: 'now' }, 5)]) }, 'Wait'),
-          h('button', { tip: 'Send a signal other lanes can wait on.', onclick: () => addSteps([S.signal(`signal${countSignals() + 1}`)]) }, 'Send a signal'),
+          h(
+            'button',
+            {
+              tip: 'Add a pause, or a wait for something to happen.',
+              onclick: () => addSteps([S.wait({ kind: 'now' }, 5)]),
+            },
+            'Wait',
+          ),
+          h(
+            'button',
+            {
+              tip: 'Send a signal other lanes can wait on.',
+              onclick: () => addSteps([S.signal(`signal${countSignals() + 1}`)]),
+            },
+            'Send a signal',
+          ),
           followButton(),
-          h('button', { tip: 'Head for the van.', id: 'btn-leave', onclick: () => addSteps([S.exit('sneak')]) }, 'Leave'),
-          h('button', { tip: 'Change into a uniform.', disabled: !member()?.loadout.disguise, onclick: () => addSteps([S.action('disguise', null)]) }, 'Put on disguise'),
-          h('button', { tip: 'Everyone drops what they are doing and runs for the van if the alarm goes off.', id: 'btn-template-flee', onclick: addFleeTemplate }, 'Template: run on alarm'),
-          h('button', { tip: 'Wait until this crew member is out of everyone\'s sight, then carry on.', onclick: () => addSteps([S.wait({ kind: 'clear' }, 0)]) }, 'Template: wait until clear'),
-          op.solverPlan && op.kind !== 'campaign' && h('button', { id: 'btn-solver', tip: 'Load the solver\'s own clean plan, to study or to pick apart. Replaces this plan.', onclick: loadSolver }, 'Show me a working plan'),
+          h(
+            'button',
+            { tip: 'Head for the van.', id: 'btn-leave', onclick: () => addSteps([S.exit('sneak')]) },
+            'Leave',
+          ),
+          h(
+            'button',
+            {
+              tip: 'Change into a uniform.',
+              disabled: !member()?.loadout.disguise,
+              onclick: () => addSteps([S.action('disguise', null)]),
+            },
+            'Put on disguise',
+          ),
+          h(
+            'button',
+            {
+              tip: 'Everyone drops what they are doing and runs for the van if the alarm goes off.',
+              id: 'btn-template-flee',
+              onclick: addFleeTemplate,
+            },
+            'Template: run on alarm',
+          ),
+          h(
+            'button',
+            {
+              tip: "Wait until this crew member is out of everyone's sight, then carry on.",
+              onclick: () => addSteps([S.wait({ kind: 'clear' }, 0)]),
+            },
+            'Template: wait until clear',
+          ),
+          op.solverPlan &&
+            op.kind !== 'campaign' &&
+            h(
+              'button',
+              {
+                id: 'btn-solver',
+                tip: "Load the solver's own clean plan, to study or to pick apart. Replaces this plan.",
+                onclick: loadSolver,
+              },
+              'Show me a working plan',
+            ),
         ),
       ),
-      h('div.sec', h('div.row', h('button', { onclick: () => back() }, 'Back'), h('button', { onclick: () => restore(ui.undo, ui.redo), disabled: !ui.undo.length, tip: 'Undo (Ctrl+Z)', id: 'btn-undo' }, 'Undo'), h('button', { onclick: () => restore(ui.redo, ui.undo), disabled: !ui.redo.length, tip: 'Redo (Ctrl+Y)', id: 'btn-redo' }, 'Redo'))),
+      h(
+        'div.sec',
+        h(
+          'div.row',
+          h('button', { onclick: () => back() }, 'Back'),
+          h(
+            'button',
+            {
+              onclick: () => restore(ui.undo, ui.redo),
+              disabled: !ui.undo.length,
+              tip: 'Undo (Ctrl+Z)',
+              id: 'btn-undo',
+            },
+            'Undo',
+          ),
+          h(
+            'button',
+            {
+              onclick: () => restore(ui.redo, ui.undo),
+              disabled: !ui.redo.length,
+              tip: 'Redo (Ctrl+Y)',
+              id: 'btn-redo',
+            },
+            'Redo',
+          ),
+        ),
+      ),
     );
   }
 
@@ -247,8 +383,14 @@ export function planningScreen(app, { op }) {
 
   function followButton() {
     const others = op.members.filter((m) => m.id !== ui.selected);
-    if (!others.length) return h('button', { disabled: true, tip: 'Needs a second crew member.' }, 'Follow someone');
-    return selectEl([['', 'Follow...'], ...others.map((m) => [m.id, m.name])], '', (id) => id && addSteps([S.follow(id)]), { tip: 'Stay with them and help with any door they cannot open.', id: 'sel-follow' });
+    if (!others.length)
+      return h('button', { disabled: true, tip: 'Needs a second crew member.' }, 'Follow someone');
+    return selectEl(
+      [['', 'Follow...'], ...others.map((m) => [m.id, m.name])],
+      '',
+      (id) => id && addSteps([S.follow(id)]),
+      { tip: 'Stay with them and help with any door they cannot open.', id: 'sel-follow' },
+    );
   }
 
   function addFleeTemplate() {
@@ -264,16 +406,24 @@ export function planningScreen(app, { op }) {
   }
 
   function loadSolver() {
-    app.confirm('Load the solver\'s plan?', `It goes in by the ${op.solverEntry} with a stock crew, replacing your plan and crew. It works in the sim as generated; your intel may not show why.`, () => {
-      edit(() => {
-        op.roster = [...op.roster.filter((m) => !op.solverMembers.some((s) => s.id === m.id)), ...structuredClone(op.solverMembers)];
-        op.members = op.solverMembers.map((s) => op.roster.find((m) => m.id === s.id));
-        op.plan = structuredClone(op.solverPlan);
-        ui.selected = op.members[0].id;
-        ui.list = 'main';
-        ui.step = null;
-      });
-    }, 'Load it');
+    app.confirm(
+      "Load the solver's plan?",
+      `It goes in by the ${op.solverEntry} with a stock crew, replacing your plan and crew. It works in the sim as generated; your intel may not show why.`,
+      () => {
+        edit(() => {
+          op.roster = [
+            ...op.roster.filter((m) => !op.solverMembers.some((s) => s.id === m.id)),
+            ...structuredClone(op.solverMembers),
+          ];
+          op.members = op.solverMembers.map((s) => op.roster.find((m) => m.id === s.id));
+          op.plan = structuredClone(op.solverPlan);
+          ui.selected = op.members[0].id;
+          ui.list = 'main';
+          ui.step = null;
+        });
+      },
+      'Load it',
+    );
   }
 
   function selectMember(m) {
@@ -310,19 +460,60 @@ export function planningScreen(app, { op }) {
     const dur = Math.max(p?.duration ?? 60, 60) + 20;
     const tools = h(
       'div.tl-tools',
-      h('button.small', { id: 'btn-play', class: ui.playing ? 'active' : '', tip: 'Play the ghost preview. Click again for faster, then off.', onclick: cyclePlay }, ui.playing ? `Playing ${ui.playing}x` : 'Play preview'),
+      h(
+        'button.small',
+        {
+          id: 'btn-play',
+          class: ui.playing ? 'active' : '',
+          tip: 'Play the ghost preview. Click again for faster, then off.',
+          onclick: cyclePlay,
+        },
+        ui.playing ? `Playing ${ui.playing}x` : 'Play preview',
+      ),
       h('span.mono', { id: 'tl-clock' }, clock(ui.scrubT)),
-      h('input', { type: 'range', id: 'scrub', min: 0, max: Math.round(dur), value: Math.round(ui.scrubT), style: { flex: '1 1 160px', minWidth: '100px' }, oninput: (e) => seek(+e.target.value), tip: 'Scrub through the ghost preview.' }),
+      h('input', {
+        type: 'range',
+        id: 'scrub',
+        min: 0,
+        max: Math.round(dur),
+        value: Math.round(ui.scrubT),
+        style: { flex: '1 1 160px', minWidth: '100px' },
+        oninput: (e) => seek(+e.target.value),
+        tip: 'Scrub through the ghost preview.',
+      }),
       laneSelector(),
       h('span.grow'),
-      p && h('span', { id: 'preview-result', class: p.outcome.clean ? 'good' : p.outcome.result === 'success' ? 'warn' : 'bad', tip: 'What this plan does against the guards and cameras you know about.' }, `Preview: ${p.outcome.clean ? 'clean' : p.outcome.result} in ${clock(p.duration)}`),
+      p &&
+        h(
+          'span',
+          {
+            id: 'preview-result',
+            class: p.outcome.clean ? 'good' : p.outcome.result === 'success' ? 'warn' : 'bad',
+            tip: 'What this plan does against the guards and cameras you know about.',
+          },
+          `Preview: ${p.outcome.clean ? 'clean' : p.outcome.result} in ${clock(p.duration)}`,
+        ),
       h('button.primary', { id: 'btn-go', disabled: !op.members.length, onclick: go }, 'Run the job'),
     );
     const body = h('div.tl-body');
     const width = dur * PX_PER_S;
-    const ruler = h('div.tl-ruler', { style: { width: `${width}px` }, onclick: (e) => seek(Math.max(0, (e.clientX - ruler.getBoundingClientRect().left) / PX_PER_S)) });
-    for (let t = 0; t < dur; t += 30) ruler.append(h('span', { style: { left: `${t * PX_PER_S}px` } }, clock(t)));
-    for (const b of ui.report?.timeline ?? []) ruler.append(h('div.tl-heat', { tip: `${pct(b.rate)} of stress runs first went wrong here.`, style: { left: `${b.t * PX_PER_S}px`, width: `${15 * PX_PER_S}px`, opacity: Math.min(1, b.rate * 4) } }));
+    const ruler = h('div.tl-ruler', {
+      style: { width: `${width}px` },
+      onclick: (e) => seek(Math.max(0, (e.clientX - ruler.getBoundingClientRect().left) / PX_PER_S)),
+    });
+    for (let t = 0; t < dur; t += 30)
+      ruler.append(h('span', { style: { left: `${t * PX_PER_S}px` } }, clock(t)));
+    for (const b of ui.report?.timeline ?? [])
+      ruler.append(
+        h('div.tl-heat', {
+          tip: `${pct(b.rate)} of stress runs first went wrong here.`,
+          style: {
+            left: `${b.t * PX_PER_S}px`,
+            width: `${15 * PX_PER_S}px`,
+            opacity: Math.min(1, b.rate * 4),
+          },
+        }),
+      );
     ui.head = h('div.tl-head', { style: { left: `${120 + ui.scrubT * PX_PER_S}px` } });
     put(body, ruler);
     for (const m of op.members) body.append(laneRow(m, width));
@@ -334,7 +525,12 @@ export function planningScreen(app, { op }) {
     const l = lane();
     if (!l) return null;
     const names = ['main', ...Object.keys(l.branches)];
-    return selectEl(names.map((n) => [n, n === 'main' ? 'Main plan' : `Branch: ${n}`]), ui.list, (v) => ((ui.list = v), (ui.step = null), renderAll()), { tip: 'Which list of steps you are editing.', id: 'sel-branch' });
+    return selectEl(
+      names.map((n) => [n, n === 'main' ? 'Main plan' : `Branch: ${n}`]),
+      ui.list,
+      (v) => ((ui.list = v), (ui.step = null), renderAll()),
+      { tip: 'Which list of steps you are editing.', id: 'sel-branch' },
+    );
   }
 
   function fragility(id) {
@@ -350,7 +546,9 @@ export function planningScreen(app, { op }) {
       case 'action':
         return s.label ?? s.action;
       case 'wait':
-        return s.trigger.kind === 'now' ? `wait ${s.seconds}s` : `wait: ${TRIGGER_LABELS[s.trigger.kind].toLowerCase()}`;
+        return s.trigger.kind === 'now'
+          ? `wait ${s.seconds}s`
+          : `wait: ${TRIGGER_LABELS[s.trigger.kind].toLowerCase()}`;
       case 'signal':
         return `signal ${s.signal}`;
       case 'follow':
@@ -394,7 +592,12 @@ export function planningScreen(app, { op }) {
       );
       track.append(block);
     }
-    return h('div.tl-lane', { class: m.id === ui.selected ? 'sel' : '' }, h('div.tl-name', { onclick: () => selectMember(m), tip: m.name }, h('strong', m.name)), track);
+    return h(
+      'div.tl-lane',
+      { class: m.id === ui.selected ? 'sel' : '' },
+      h('div.tl-name', { onclick: () => selectMember(m), tip: m.name }, h('strong', m.name)),
+      track,
+    );
   }
 
   function updateHead() {
@@ -419,9 +622,33 @@ export function planningScreen(app, { op }) {
       ['stress', 'Stress test'],
       ['branch', 'If it goes wrong'],
     ];
-    put(right, 
-      h('div.tabs', tabs.map(([id, label]) => h('button', { class: ui.tab === id ? 'active' : '', id: `tab-${id}`, onclick: () => ((ui.tab = id), renderRight()) }, label))),
-      h('div.scroll.grow', { style: { padding: '8px 10px' } }, ui.tab === 'step' ? stepPanel() : ui.tab === 'warn' ? warnPanel() : ui.tab === 'stress' ? stressPanel() : branchPanel()),
+    put(
+      right,
+      h(
+        'div.tabs',
+        tabs.map(([id, label]) =>
+          h(
+            'button',
+            {
+              class: ui.tab === id ? 'active' : '',
+              id: `tab-${id}`,
+              onclick: () => ((ui.tab = id), renderRight()),
+            },
+            label,
+          ),
+        ),
+      ),
+      h(
+        'div.scroll.grow',
+        { style: { padding: '8px 10px' } },
+        ui.tab === 'step'
+          ? stepPanel()
+          : ui.tab === 'warn'
+            ? warnPanel()
+            : ui.tab === 'stress'
+              ? stressPanel()
+              : branchPanel(),
+      ),
     );
   }
 
@@ -432,7 +659,16 @@ export function planningScreen(app, { op }) {
   function stepPanel() {
     const s = selectedStep();
     if (!s) {
-      return h('div.col', h('div.dim', ui.selected ? 'Click the map to give this crew member a step. Click a block in the timeline to edit it.' : 'Add someone to the crew to begin.'), h('div.dim', 'New steps go after the selected one, or at the end.'));
+      return h(
+        'div.col',
+        h(
+          'div.dim',
+          ui.selected
+            ? 'Click the map to give this crew member a step. Click a block in the timeline to edit it.'
+            : 'Add someone to the crew to begin.',
+        ),
+        h('div.dim', 'New steps go after the selected one, or at the end.'),
+      );
     }
     const list = stepList();
     const i = list.indexOf(s);
@@ -442,15 +678,57 @@ export function planningScreen(app, { op }) {
       const setT = (patch) => edit(() => (s.trigger = { ...t, ...patch }));
       switch (t.kind) {
         case 'at':
-          return h('label', 'Time (s) ', h('input', { type: 'number', min: 0, value: t.value ?? 0, onchange: (e) => setT({ value: +e.target.value }) }));
+          return h(
+            'label',
+            'Time (s) ',
+            h('input', {
+              type: 'number',
+              min: 0,
+              value: t.value ?? 0,
+              onchange: (e) => setT({ value: +e.target.value }),
+            }),
+          );
         case 'after':
-          return h('label', 'Delay (s) ', h('input', { type: 'number', min: 0, value: t.value ?? 0, onchange: (e) => setT({ value: +e.target.value }) }));
+          return h(
+            'label',
+            'Delay (s) ',
+            h('input', {
+              type: 'number',
+              min: 0,
+              value: t.value ?? 0,
+              onchange: (e) => setT({ value: +e.target.value }),
+            }),
+          );
         case 'signal':
-          return h('label', 'Signal ', selectEl(allSignals().map((n) => [n, n]), t.value, (v) => setT({ value: v })));
+          return h(
+            'label',
+            'Signal ',
+            selectEl(
+              allSignals().map((n) => [n, n]),
+              t.value,
+              (v) => setT({ value: v }),
+            ),
+          );
         case 'guardLeaves':
-          return h('label', 'Guard ', selectEl(knownGuards().map((g) => [g.id, `Guard ${g.id + 1}`]), t.guard, (v) => setT({ guard: +v })));
+          return h(
+            'label',
+            'Guard ',
+            selectEl(
+              knownGuards().map((g) => [g.id, `Guard ${g.id + 1}`]),
+              t.guard,
+              (v) => setT({ guard: +v }),
+            ),
+          );
         case 'cameraAway':
-          return h('label', 'Camera ', selectEl(op.intel.cameras.map((id) => [id, `Camera ${id + 1}`]), t.camera, (v) => setT({ camera: +v })));
+          return h(
+            'label',
+            'Camera ',
+            selectEl(
+              op.intel.cameras.map((id) => [id, `Camera ${id + 1}`]),
+              t.camera,
+              (v) => setT({ camera: +v }),
+            ),
+          );
         default:
           return null;
       }
@@ -458,15 +736,103 @@ export function planningScreen(app, { op }) {
     return h(
       'div.col',
       h('strong', stepTitle(s)),
-      h('label', 'Start ', selectEl(TRIGGER_KINDS.map((k) => [k, TRIGGER_LABELS[k]]), t.kind, (v) => set({ trigger: { kind: v } }), { id: 'sel-trigger' })),
+      h(
+        'label',
+        'Start ',
+        selectEl(
+          TRIGGER_KINDS.map((k) => [k, TRIGGER_LABELS[k]]),
+          t.kind,
+          (v) => set({ trigger: { kind: v } }),
+          { id: 'sel-trigger' },
+        ),
+      ),
       triggerExtras(),
-      s.kind === 'wait' && h('label', 'Then wait (s) ', h('input', { type: 'number', min: 0, value: s.seconds ?? 0, onchange: (e) => set({ seconds: +e.target.value }) })),
-      ['move', 'action', 'exit', 'enter', 'follow'].includes(s.kind) && h('label', 'Pace ', selectEl(MODES, s.mode ?? 'sneak', (v) => set({ mode: v }), { id: 'sel-mode' })),
-      ['move', 'action', 'exit', 'enter'].includes(s.kind) && h('label', { tip: 'Watch guards and cameras, and wait or back off rather than walk into sight.' }, h('input', { type: 'checkbox', id: 'chk-cautious', checked: s.cautious !== false, onchange: (e) => set({ cautious: e.target.checked }) }), 'Cautious'),
-      s.kind === 'signal' && h('label', 'Name ', h('input', { type: 'text', value: s.signal, onchange: (e) => set({ signal: e.target.value.slice(0, 40) || 'go' }) })),
-      ['move', 'action', 'enter', 'exit'].includes(s.kind) && h('label', { tip: 'How long to wait for a clear moment before going anyway.' }, 'Patience (s) ', h('input', { type: 'number', min: 1, value: s.timeout ?? 60, onchange: (e) => set({ timeout: +e.target.value }) })),
-      h('label', 'If this fails ', selectEl([['', 'Carry on'], ['abort', 'Run for the van'], ...Object.keys(lane().branches).map((b) => [b, `Branch: ${b}`])], s.onFail ?? '', (v) => set({ onFail: v || undefined }))),
-      h('div.row', h('button.small', { disabled: i <= 0, id: 'btn-step-up', onclick: () => edit(() => ([list[i - 1], list[i]] = [list[i], list[i - 1]])) }, 'Earlier'), h('button.small', { disabled: i >= list.length - 1, id: 'btn-step-down', onclick: () => edit(() => ([list[i + 1], list[i]] = [list[i], list[i + 1]])) }, 'Later'), h('button.small.danger', { id: 'btn-step-del', onclick: deleteStep }, 'Delete')),
+      s.kind === 'wait' &&
+        h(
+          'label',
+          'Then wait (s) ',
+          h('input', {
+            type: 'number',
+            min: 0,
+            value: s.seconds ?? 0,
+            onchange: (e) => set({ seconds: +e.target.value }),
+          }),
+        ),
+      ['move', 'action', 'exit', 'enter', 'follow'].includes(s.kind) &&
+        h(
+          'label',
+          'Pace ',
+          selectEl(MODES, s.mode ?? 'sneak', (v) => set({ mode: v }), { id: 'sel-mode' }),
+        ),
+      ['move', 'action', 'exit', 'enter'].includes(s.kind) &&
+        h(
+          'label',
+          { tip: 'Watch guards and cameras, and wait or back off rather than walk into sight.' },
+          h('input', {
+            type: 'checkbox',
+            id: 'chk-cautious',
+            checked: s.cautious !== false,
+            onchange: (e) => set({ cautious: e.target.checked }),
+          }),
+          'Cautious',
+        ),
+      s.kind === 'signal' &&
+        h(
+          'label',
+          'Name ',
+          h('input', {
+            type: 'text',
+            value: s.signal,
+            onchange: (e) => set({ signal: e.target.value.slice(0, 40) || 'go' }),
+          }),
+        ),
+      ['move', 'action', 'enter', 'exit'].includes(s.kind) &&
+        h(
+          'label',
+          { tip: 'How long to wait for a clear moment before going anyway.' },
+          'Patience (s) ',
+          h('input', {
+            type: 'number',
+            min: 1,
+            value: s.timeout ?? 60,
+            onchange: (e) => set({ timeout: +e.target.value }),
+          }),
+        ),
+      h(
+        'label',
+        'If this fails ',
+        selectEl(
+          [
+            ['', 'Carry on'],
+            ['abort', 'Run for the van'],
+            ...Object.keys(lane().branches).map((b) => [b, `Branch: ${b}`]),
+          ],
+          s.onFail ?? '',
+          (v) => set({ onFail: v || undefined }),
+        ),
+      ),
+      h(
+        'div.row',
+        h(
+          'button.small',
+          {
+            disabled: i <= 0,
+            id: 'btn-step-up',
+            onclick: () => edit(() => ([list[i - 1], list[i]] = [list[i], list[i - 1]])),
+          },
+          'Earlier',
+        ),
+        h(
+          'button.small',
+          {
+            disabled: i >= list.length - 1,
+            id: 'btn-step-down',
+            onclick: () => edit(() => ([list[i + 1], list[i]] = [list[i], list[i + 1]])),
+          },
+          'Later',
+        ),
+        h('button.small.danger', { id: 'btn-step-del', onclick: deleteStep }, 'Delete'),
+      ),
     );
   }
 
@@ -484,7 +850,8 @@ export function planningScreen(app, { op }) {
     const names = new Set(['go']);
     for (const id of op.plan.crew) {
       const l = op.plan.lanes[id];
-      for (const list of [l.steps, ...Object.values(l.branches)]) for (const s of list) if (s.kind === 'signal') names.add(s.signal);
+      for (const list of [l.steps, ...Object.values(l.branches)])
+        for (const s of list) if (s.kind === 'signal') names.add(s.signal);
     }
     return [...names];
   }
@@ -496,12 +863,20 @@ export function planningScreen(app, { op }) {
   function warnPanel() {
     const p = ui.preview;
     if (!p) return h('div.dim', 'Nothing to preview yet.');
-    const lines = p.story.lines.filter((l) => l.severity >= 1 || l.type === 'lootTaken' || l.type === 'escaped');
+    const lines = p.story.lines.filter(
+      (l) => l.severity >= 1 || l.type === 'lootTaken' || l.type === 'escaped',
+    );
     return h(
       'div.col',
       h('div', p.story.headline),
       h('div.dim', 'A ghost run against everything you know. What you do not know is not in here.'),
-      h('div.feed', { id: 'warnings' }, lines.map((l) => h(`div.line.sev${l.severity}`, { onclick: () => jumpTo(l) }, h('time', l.clock), l.text))),
+      h(
+        'div.feed',
+        { id: 'warnings' },
+        lines.map((l) =>
+          h(`div.line.sev${l.severity}`, { onclick: () => jumpTo(l) }, h('time', l.clock), l.text),
+        ),
+      ),
     );
   }
 
@@ -520,15 +895,34 @@ export function planningScreen(app, { op }) {
     const r = ui.report;
     return h(
       'div.col',
-      h('div.dim', 'Runs the plan with shifted guard timing, unlucky locks, louder footsteps and stale intel. It only knows what you know.'),
+      h(
+        'div.dim',
+        'Runs the plan with shifted guard timing, unlucky locks, louder footsteps and stale intel. It only knows what you know.',
+      ),
       h(
         'div.row',
-        selectEl([[1, `${T.stressRuns * (1 + lvl)} runs`], [2.5, `${T.stressRuns * (1 + lvl) * 2.5} runs`]], ui.stressSize ?? 1, (v) => (ui.stressSize = +v)),
+        selectEl(
+          [
+            [1, `${T.stressRuns * (1 + lvl)} runs`],
+            [2.5, `${T.stressRuns * (1 + lvl) * 2.5} runs`],
+          ],
+          ui.stressSize ?? 1,
+          (v) => (ui.stressSize = +v),
+        ),
         ui.stressProgress === null
-          ? h('button.primary', { id: 'btn-stress', disabled: !op.members.length, onclick: () => startStress(runs) }, 'Run stress test')
+          ? h(
+              'button.primary',
+              { id: 'btn-stress', disabled: !op.members.length, onclick: () => startStress(runs) },
+              'Run stress test',
+            )
           : h('button', { onclick: cancelStress }, `Stop (${ui.stressProgress}/${runs})`),
       ),
-      r && h('div.big', { id: 'stress-rate', class: r.successRate > 0.75 ? 'good' : r.successRate > 0.4 ? 'warn' : 'bad' }, `${pct(r.successRate)} success`),
+      r &&
+        h(
+          'div.big',
+          { id: 'stress-rate', class: r.successRate > 0.75 ? 'good' : r.successRate > 0.4 ? 'warn' : 'bad' },
+          `${pct(r.successRate)} success`,
+        ),
       r &&
         h(
           'table.data',
@@ -539,10 +933,43 @@ export function planningScreen(app, { op }) {
           h('tr', h('td', 'Mean take'), h('td', money(r.meanValue))),
         ),
       r && r.causes.length > 0 && h('h3', 'What goes wrong first'),
-      r && h('div.feed', r.causes.map((k) => h('div', h('strong', pct(k.rate)), ` ${k.text}`, k.step ? h('span.dim', ` during ${k.step}`) : ''))),
-      r?.mostAtRisk && h('div', 'Most at risk: ', h('strong', r.mostAtRisk.name), ` (caught in ${pct(r.mostAtRisk.caughtRate)}, seen in ${pct(r.mostAtRisk.spottedRate)})`),
-      r?.weakestStep && h('div', 'Weakest step: ', h('strong', r.weakestStep.step), h('span.dim', ` (${r.weakestStep.member})`), r.weakestStep.stepId && h('button.small', { style: { marginLeft: '6px' }, onclick: () => selectStepById(r.weakestStep) }, 'Show')),
-      r && h('div.dim', 'Fragile steps are underlined on the timeline; red on the ruler marks when things first go wrong.'),
+      r &&
+        h(
+          'div.feed',
+          r.causes.map((k) =>
+            h(
+              'div',
+              h('strong', pct(k.rate)),
+              ` ${k.text}`,
+              k.step ? h('span.dim', ` during ${k.step}`) : '',
+            ),
+          ),
+        ),
+      r?.mostAtRisk &&
+        h(
+          'div',
+          'Most at risk: ',
+          h('strong', r.mostAtRisk.name),
+          ` (caught in ${pct(r.mostAtRisk.caughtRate)}, seen in ${pct(r.mostAtRisk.spottedRate)})`,
+        ),
+      r?.weakestStep &&
+        h(
+          'div',
+          'Weakest step: ',
+          h('strong', r.weakestStep.step),
+          h('span.dim', ` (${r.weakestStep.member})`),
+          r.weakestStep.stepId &&
+            h(
+              'button.small',
+              { style: { marginLeft: '6px' }, onclick: () => selectStepById(r.weakestStep) },
+              'Show',
+            ),
+        ),
+      r &&
+        h(
+          'div.dim',
+          'Fragile steps are underlined on the timeline; red on the ruler marks when things first go wrong.',
+        ),
     );
   }
 
@@ -593,9 +1020,20 @@ export function planningScreen(app, { op }) {
     const input = h('input', { type: 'text', placeholder: 'Branch name', id: 'branch-name', maxLength: 30 });
     return h(
       'div.col',
-      h('div.dim', `Contingencies for ${member()?.name}. A contingency jumps to a branch: a separate list of steps. Pick the branch in the timeline bar to edit it.`),
+      h(
+        'div.dim',
+        `Contingencies for ${member()?.name}. A contingency jumps to a branch: a separate list of steps. Pick the branch in the timeline bar to edit it.`,
+      ),
       h('h3', 'Branches'),
-      names.map((n) => h('div.row', h('strong', n), h('span.dim', `${l.branches[n].length} steps`), h('button.small', { onclick: () => ((ui.list = n), (ui.step = null), renderAll()) }, 'Edit'), h('button.small.danger', { onclick: () => edit(() => removeBranch(l, n)) }, 'Delete'))),
+      names.map((n) =>
+        h(
+          'div.row',
+          h('strong', n),
+          h('span.dim', `${l.branches[n].length} steps`),
+          h('button.small', { onclick: () => ((ui.list = n), (ui.step = null), renderAll()) }, 'Edit'),
+          h('button.small.danger', { onclick: () => edit(() => removeBranch(l, n)) }, 'Delete'),
+        ),
+      ),
       h(
         'div.row',
         input,
@@ -619,7 +1057,17 @@ export function planningScreen(app, { op }) {
       h('h3', 'When'),
       CONTINGENCY_EVENTS.map((ev) => {
         const cur = l.contingencies.find((c) => c.on === ev);
-        return h('label', { style: { justifyContent: 'space-between' } }, EVENT_LABELS[ev], selectEl([['', 'Carry on'], ...names.map((n) => [n, n])], cur?.branch ?? '', (v) => edit(() => setContingency(l, ev, v)), { id: `con-${ev}` }));
+        return h(
+          'label',
+          { style: { justifyContent: 'space-between' } },
+          EVENT_LABELS[ev],
+          selectEl(
+            [['', 'Carry on'], ...names.map((n) => [n, n])],
+            cur?.branch ?? '',
+            (v) => edit(() => setContingency(l, ev, v)),
+            { id: `con-${ev}` },
+          ),
+        );
       }),
     );
   }
@@ -650,7 +1098,12 @@ export function planningScreen(app, { op }) {
       app.go('execution', { op });
     };
     if (p && !p.outcome.escaped.length) {
-      app.confirm('This plan does not get anyone out', 'In the preview nobody makes it back to the van. Run it anyway?', launch, 'Run it');
+      app.confirm(
+        'This plan does not get anyone out',
+        'In the preview nobody makes it back to the van. Run it anyway?',
+        launch,
+        'Run it',
+      );
     } else launch();
   }
 
@@ -750,7 +1203,10 @@ export function planningScreen(app, { op }) {
           renderTimeline();
         } else seek(next);
       }
-      map.draw({ world: scrubWorld, intel: op.intel, showEntries: true, selected: ui.selected, overlays, alpha: 1 }, now);
+      map.draw(
+        { world: scrubWorld, intel: op.intel, showEntries: true, selected: ui.selected, overlays, alpha: 1 },
+        now,
+      );
       lesson?.tick();
     },
     onKey(e) {
@@ -778,5 +1234,3 @@ export function planningScreen(app, { op }) {
 function defaultCrew(op) {
   return op.roster.slice(0, Math.min(2, op.roster.length)).map((m) => m.id);
 }
-
-export { createPlan };

@@ -1,7 +1,17 @@
 // Assigns room kinds to the carved rooms following the building type's program.
 import { exteriorSides } from './layout.js';
 
-const DEEP_KINDS = new Set(['vault', 'prototype', 'panic', 'count', 'deposit', 'server', 'study', 'ambassador', 'comms']);
+const DEEP_KINDS = new Set([
+  'vault',
+  'prototype',
+  'panic',
+  'count',
+  'deposit',
+  'server',
+  'study',
+  'ambassador',
+  'comms',
+]);
 const BIG_KINDS = new Set(['gaming', 'exhibit', 'warehouse', 'lobby', 'hall', 'gallery']);
 
 function area(r) {

@@ -16,11 +16,20 @@ import { layoutTrain } from './train.js';
 import { validateBuilding } from './validate.js';
 
 const MAX_ATTEMPTS = 40;
+const MIN_SIDE = 34;
+const MAX_SIDE = 180;
 
-export function generateBuilding({ seed, type = 'bank', difficulty = 1, modifiers = [], tuning = {} }) {
+export function generateBuilding({
+  seed,
+  type = 'bank',
+  difficulty = 1,
+  modifiers = [],
+  tuning = {},
+  size = null,
+}) {
   let lastErrors = [];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const B = attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt });
+    const B = attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt, size });
     lastErrors = validateBuilding(B);
     if (lastErrors.length === 0) {
       B.attempt = attempt;
@@ -30,7 +39,7 @@ export function generateBuilding({ seed, type = 'bank', difficulty = 1, modifier
   throw new Error(`No valid ${type} for seed ${seed}: ${lastErrors.join('; ')}`);
 }
 
-function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt }) {
+function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt, size }) {
   const template = BUILDING_TYPES[type];
   if (!template) throw new Error(`Unknown building type: ${type}`);
   const diff = DIFFICULTIES[difficulty] ?? DIFFICULTIES[1];
@@ -38,8 +47,13 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt })
   const fx = modifierFx(modifiers);
   const lockBonus = diff.lockBonus + fx.lockBonus;
 
-  const W = root.fork('size').int(template.width[0], template.width[1]);
-  const H = root.fork('sizeH').int(template.height[0], template.height[1]);
+  // A size override is for tests and tools. Anything out of range falls back to the limits.
+  const W = size
+    ? Math.max(MIN_SIDE, Math.min(MAX_SIDE, size.w | 0))
+    : root.fork('size').int(template.width[0], template.width[1]);
+  const H = size
+    ? Math.max(MIN_SIDE, Math.min(MAX_SIDE, size.h | 0))
+    : root.fork('sizeH').int(template.height[0], template.height[1]);
 
   let L;
   if (type === 'train') {
@@ -55,7 +69,11 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt })
       corridorStyle: W >= 50 || shape.chance(0.5) ? 'tee' : 'spine',
     });
     assignRooms(root.fork('program'), L.rooms, template.program, L.footprint, L.ground, L.floors.length);
-    const ext = addExterior(root.fork('exterior'), L, { W, barGround: type === 'bank', targetRoom: template.target.room });
+    const ext = addExterior(root.fork('exterior'), L, {
+      W,
+      barGround: type === 'bank',
+      targetRoom: template.target.room,
+    });
     Object.assign(L, ext);
   }
   stampDoors(L.floors, W, L.doors);
@@ -98,7 +116,12 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt })
 
   const secRng = root.fork('security');
   B.guards = placeGuards(secRng, B, template, diff, fx, tuning.guardDensity ?? T.guardDensity);
-  B.cameras = placeCameras(secRng, { ...B }, { ...diff, cameraScale: diff.cameraScale * (tuning.cameraDensity ?? T.cameraDensity) }, fx.extraCameras);
+  B.cameras = placeCameras(
+    secRng,
+    B,
+    { ...diff, cameraScale: diff.cameraScale * (tuning.cameraDensity ?? T.cameraDensity) },
+    fx.extraCameras,
+  );
   B.sensors = placeSensors(secRng, B, diff);
   B.panels = placePanels(secRng, B);
   B.civilians = placeCivilians(secRng, B, template, fx);

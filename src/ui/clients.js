@@ -20,7 +20,11 @@ function tryWorker(url) {
 export function prepareLevel(params) {
   const finish = (res) => ({
     ...res,
-    B: generateBuilding({ ...params, seed: res.seed, tuning: { guardDensity: res.density, cameraDensity: res.density } }),
+    B: generateBuilding({
+      ...params,
+      seed: res.seed,
+      tuning: { guardDensity: res.density, cameraDensity: res.density },
+    }),
   });
   const inline = () =>
     new Promise((resolve, reject) => {

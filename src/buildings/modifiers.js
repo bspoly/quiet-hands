@@ -25,7 +25,8 @@ export function applyPostModifiers(rng, B, ids) {
     if (m.unlockDoors) unlockSomeDoors(rng, B, m.unlockDoors);
     if (m.staleBlueprints) B.staleBlueprints = true;
     if (m.escorts) addEscorts(rng, B, m.escorts);
-    if (m.outageAt) B.schedule.outage = { at: Math.round(rng.range(m.outageAt[0], m.outageAt[1])), length: m.outageLength };
+    if (m.outageAt)
+      B.schedule.outage = { at: Math.round(rng.range(m.outageAt[0], m.outageAt[1])), length: m.outageLength };
   }
 }
 

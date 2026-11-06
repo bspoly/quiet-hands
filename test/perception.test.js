@@ -18,11 +18,23 @@ function makeMap(rows, light = 1) {
   rows.forEach((row, y) => {
     [...row].forEach((ch, x) => {
       const i = y * W + x;
-      tiles[i] = { '#': TILE.WALL, '.': TILE.FLOOR, '+': TILE.DOOR, c: TILE.COVER, w: TILE.WINDOW, s: TILE.STAIRS }[ch];
+      tiles[i] = {
+        '#': TILE.WALL,
+        '.': TILE.FLOOR,
+        '+': TILE.DOOR,
+        c: TILE.COVER,
+        w: TILE.WINDOW,
+        s: TILE.STAIRS,
+      }[ch];
       if (ch === '+') doors.push({ id: doors.length, f: 0, x, y, open: false });
     });
   });
-  const fl = { tiles, room: new Int16Array(W * H).fill(-1), light: new Float32Array(W * H).fill(light), surface: new Uint8Array(W * H) };
+  const fl = {
+    tiles,
+    room: new Int16Array(W * H).fill(-1),
+    light: new Float32Array(W * H).fill(light),
+    surface: new Uint8Array(W * H),
+  };
   return createGrid({ W, H, floors: [fl], doors });
 }
 
@@ -65,7 +77,9 @@ test('property: line of sight is exactly symmetric', () => {
   const fl = g.floors[0];
   const px = fc.double({ min: 0, max: 9.999, noNaN: true });
   const py = fc.double({ min: 0, max: 5.999, noNaN: true });
-  const centre = fc.tuple(fc.integer({ min: 0, max: 9 }), fc.integer({ min: 0, max: 5 })).map(([x, y]) => [x + 0.5, y + 0.5]);
+  const centre = fc
+    .tuple(fc.integer({ min: 0, max: 9 }), fc.integer({ min: 0, max: 5 }))
+    .map(([x, y]) => [x + 0.5, y + 0.5]);
   const point = fc.oneof(fc.tuple(px, py), centre);
   fc.assert(
     fc.property(point, point, ([ax, ay], [bx, by]) => {
@@ -103,7 +117,9 @@ test('cone edges: focus, periphery and behind', () => {
   assert.equal(behind.seen, false);
   const side = sightStrength(fl, g.W, viewer(4.5, 1.5, 0), { x: 5.5, y: 2.5 }, T);
   assert.ok(side.seen && !side.focused, 'in periphery');
-  assert.ok(side.strength < sightStrength(fl, g.W, viewer(4.5, 1.5, Math.PI / 4), { x: 5.5, y: 2.5 }, T).strength);
+  assert.ok(
+    side.strength < sightStrength(fl, g.W, viewer(4.5, 1.5, Math.PI / 4), { x: 5.5, y: 2.5 }, T).strength,
+  );
 });
 
 test('exact cone boundary angle is inclusive and just past it is out', () => {
@@ -131,7 +147,10 @@ test('range: too far away is unseen; darkness shortens range and weakens detecti
   assert.ok(sightStrength(lit.floors[0], lit.W, v, { x: 6.5, y: 0.5 }, T).seen);
   assert.equal(sightStrength(dark.floors[0], dark.W, v, { x: 6.5, y: 0.5 }, T).seen, false);
   const near = { x: 2.5, y: 0.5 };
-  assert.ok(sightStrength(dark.floors[0], dark.W, v, near, T).strength < sightStrength(lit.floors[0], lit.W, v, near, T).strength);
+  assert.ok(
+    sightStrength(dark.floors[0], dark.W, v, near, T).strength <
+      sightStrength(lit.floors[0], lit.W, v, near, T).strength,
+  );
 });
 
 test('a torch lights a target in the focused cone at night', () => {

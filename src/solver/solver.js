@@ -82,7 +82,7 @@ function crewFor(entry, doors, containers, style) {
 }
 
 // A member able to deal with this lock, preferring the leader so nobody has to walk over.
-function whoOpens(world, members, lock) {
+function whoOpens(members, lock) {
   const canOpen = (m) => {
     const s = m.stats;
     const t = m.loadout;
@@ -161,11 +161,15 @@ function camerasOnRoute(B, grid, path) {
 // Writes the plan: the leader enters and walks; the rest follow, stepping out to open whatever
 // the leader cannot, on a signal, and everyone leaves together. The ghost style also has the
 // hacker loop every camera that watches the route before the crew walks into its view.
-export function synthesizePlan(B, entry, roles, loots, style, route = null, grid = null) {
+function synthesizePlan(B, entry, roles, loots, style, route = null, grid = null) {
   const members = roles.map((r) => standardMember(r));
-  if (style === 'loud') for (const m of members) m.loadout = { ...m.loadout, ...makeLoadout(['thermite', 'drill']) };
+  if (style === 'loud')
+    for (const m of members) m.loadout = { ...m.loadout, ...makeLoadout(['thermite', 'drill']) };
   const leader = members[0];
-  const plan = createPlan(B.seed, members.map((m) => m.id));
+  const plan = createPlan(
+    B.seed,
+    members.map((m) => m.id),
+  );
   const mode = style === 'fast' ? 'walk' : style === 'loud' ? 'run' : 'sneak';
   const cautious = style !== 'loud';
   const lead = plan.lanes[leader.id];
@@ -187,7 +191,11 @@ export function synthesizePlan(B, entry, roles, loots, style, route = null, grid
     }
     lead.steps.push(S.signal(`go${seq}`));
     for (const m of others) {
-      plan.lanes[m.id].steps.push(m === hacker ? S.action('loop', `camera:${cam.id}`, { mode, cautious: false, label }) : S.wait({ kind: 'signal', value: `back${seq}` }));
+      plan.lanes[m.id].steps.push(
+        m === hacker
+          ? S.action('loop', `camera:${cam.id}`, { mode, cautious: false, label })
+          : S.wait({ kind: 'signal', value: `back${seq}` }),
+      );
       if (m === hacker) plan.lanes[m.id].steps.push(S.signal(`back${seq}`));
     }
     lead.steps.push(S.wait({ kind: 'signal', value: `back${seq}` }));
@@ -205,7 +213,7 @@ export function synthesizePlan(B, entry, roles, loots, style, route = null, grid
 
   for (const l of loots) {
     const c = B.containers[l.containerId];
-    const opener = whoOpens(null, members, c.lock);
+    const opener = whoOpens(members, c.lock);
     if (!opener) return null;
     const label = `loot ${l.id}`;
     if (c.lock.type !== 'none') {
@@ -216,7 +224,11 @@ export function synthesizePlan(B, entry, roles, loots, style, route = null, grid
         lead.steps.push(S.move(c.f, ...nearTile(B, c), mode, { cautious }));
         lead.steps.push(S.signal(`go${seq}`));
         for (const m of others) {
-          plan.lanes[m.id].steps.push(m === opener ? S.action('open', `container:${c.id}`, { mode, cautious, label: `open ${c.kind}` }) : S.wait({ kind: 'signal', value: `back${seq}` }));
+          plan.lanes[m.id].steps.push(
+            m === opener
+              ? S.action('open', `container:${c.id}`, { mode, cautious, label: `open ${c.kind}` })
+              : S.wait({ kind: 'signal', value: `back${seq}` }),
+          );
           if (m === opener) plan.lanes[m.id].steps.push(S.signal(`back${seq}`));
         }
         lead.steps.push(S.wait({ kind: 'signal', value: `back${seq}` }));
@@ -240,7 +252,8 @@ export function synthesizePlan(B, entry, roles, loots, style, route = null, grid
 }
 
 function waypointAt(B, route, k) {
-  const marks = route.waypoints ?? (route.waypoints = new Map(routeWaypoints(B, route).map((w) => [w.node, w])));
+  const marks =
+    route.waypoints ?? (route.waypoints = new Map(routeWaypoints(B, route).map((w) => [w.node, w])));
   return marks.get(route[k]) ?? null;
 }
 
@@ -289,7 +302,16 @@ export function attempt(B, entry, path, grid, style, loots) {
   if (!synth) return null;
   const world = createRun(B, synth.members, synth.plan, { variation: 'solver' });
   const outcome = runToEnd(world);
-  return { entry: entry.id, entryKind: entry.kind, style, roles, plan: synth.plan, members: synth.members, outcome, failures: world.events.filter((e) => e.type === 'stepFailed' || e.type === 'spotted').slice(0, 4) };
+  return {
+    entry: entry.id,
+    entryKind: entry.kind,
+    style,
+    roles,
+    plan: synth.plan,
+    members: synth.members,
+    outcome,
+    failures: world.events.filter((e) => e.type === 'stepFailed' || e.type === 'spotted').slice(0, 4),
+  };
 }
 
 // Solve a level: try each entry with the quiet style first, then the others.
@@ -348,7 +370,18 @@ export function computePar(clean) {
   const fastest = clean.reduce((a, b) => (b.outcome.time < a.outcome.time ? b : a));
   const quietest = clean.reduce((a, b) => (b.outcome.stats.noiseTotal < a.outcome.stats.noiseTotal ? b : a));
   return {
-    fastest: { time: fastest.outcome.time, entryKind: fastest.entryKind, style: fastest.style, roles: fastest.roles },
-    quietest: { noise: quietest.outcome.stats.noiseTotal, time: quietest.outcome.time, entryKind: quietest.entryKind, style: quietest.style, roles: quietest.roles },
+    fastest: {
+      time: fastest.outcome.time,
+      entryKind: fastest.entryKind,
+      style: fastest.style,
+      roles: fastest.roles,
+    },
+    quietest: {
+      noise: quietest.outcome.stats.noiseTotal,
+      time: quietest.outcome.time,
+      entryKind: quietest.entryKind,
+      style: quietest.style,
+      roles: quietest.roles,
+    },
   };
 }

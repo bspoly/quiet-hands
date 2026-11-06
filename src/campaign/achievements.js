@@ -5,8 +5,11 @@ export const ACHIEVEMENTS = {
   noAlarms: { label: 'No alarms', desc: 'Finish a job with no alarm raised.' },
   noKnockouts: { label: 'Clean hands', desc: 'Finish a job without knocking anyone out.' },
   solo: { label: 'Solo run', desc: 'Finish a job with a single crew member.' },
-  underPar: { label: 'Under par', desc: 'Beat the solver\'s fastest clean time.' },
-  perfectStress: { label: 'Perfect stress test', desc: 'Score 100% success on a stress test of at least 100 runs.' },
+  underPar: { label: 'Under par', desc: "Beat the solver's fastest clean time." },
+  perfectStress: {
+    label: 'Perfect stress test',
+    desc: 'Score 100% success on a stress test of at least 100 runs.',
+  },
   bigScore: { label: 'Big score', desc: 'Take $500,000 or more in one job.' },
   closeCall: { label: 'Close call', desc: 'Get out after the police arrive.' },
 };

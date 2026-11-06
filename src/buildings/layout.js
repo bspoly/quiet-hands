@@ -3,7 +3,7 @@
 // either side of the corridor are partitioned independently per storey.
 import { TILE, SURFACE, idx } from './tiles.js';
 
-export const MARGIN = 4;
+const MARGIN = 4;
 const MIN_ROOM = 4;
 const MAX_ROOM = 9;
 const SPLIT_DEPTH = 10;
@@ -23,7 +23,7 @@ export function createFloor(W, H, z, ground) {
 }
 
 // Split [a, b] into segments of MIN_ROOM..MAX_ROOM separated by single wall columns.
-export function partition(rng, a, b, minW = MIN_ROOM, maxW = MAX_ROOM) {
+function partition(rng, a, b, minW = MIN_ROOM, maxW = MAX_ROOM) {
   const out = [];
   let x = a;
   while (x <= b) {
@@ -242,10 +242,6 @@ function addSideDoors(rng, floor, W, rooms, doors, f) {
 // Doors become door tiles once the layout is final.
 export function stampDoors(floors, W, doors) {
   for (const d of doors) floors[d.f].tiles[idx(W, d.x, d.y)] = TILE.DOOR;
-}
-
-export function roomContains(r, x, y) {
-  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
 export function roomCenter(r) {

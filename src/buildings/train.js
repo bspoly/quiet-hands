@@ -6,7 +6,18 @@ import { createFloor, addRoom, makeDoor } from './layout.js';
 const CAR_W = 7;
 const INTERIOR_Y = 5;
 const INTERIOR_H = 5;
-const CAR_ORDER = ['carEngine', 'carGuard', 'stairs', 'carPassenger', 'carDining', 'carPassenger', 'stairs', 'carBaggage', 'carMail', 'carBaggage'];
+const CAR_ORDER = [
+  'carEngine',
+  'carGuard',
+  'stairs',
+  'carPassenger',
+  'carDining',
+  'carPassenger',
+  'stairs',
+  'carBaggage',
+  'carMail',
+  'carBaggage',
+];
 
 export function layoutTrain(rng, W, H) {
   const ground = createFloor(W, H, 0, true);
@@ -71,14 +82,30 @@ export function layoutTrain(rng, W, H) {
     e.id = entries.length;
     entries.push(e);
   };
-  addEntry({ kind: 'front', f: 0, x: rearX - 1, y: midY, out: { x: rearX + 1, y: midY }, doorId: rear.id, requires: [] });
+  addEntry({
+    kind: 'front',
+    f: 0,
+    x: rearX - 1,
+    y: midY,
+    out: { x: rearX + 1, y: midY },
+    doorId: rear.id,
+    requires: [],
+  });
 
   // A cargo door on the baggage car.
   const bag = carRooms.find((r) => r.kind === 'carBaggage');
   const cargoX = bag.x + Math.floor(bag.w / 2);
   const cargo = makeDoor(doors, 0, cargoX, yBot, bag.id, -1, { exterior: true, role: 'loading', wide: true });
   doors.push(cargo);
-  addEntry({ kind: 'loading', f: 0, x: cargoX, y: yBot - 1, out: { x: cargoX, y: yBot + 1 }, doorId: cargo.id, requires: [] });
+  addEntry({
+    kind: 'loading',
+    f: 0,
+    x: cargoX,
+    y: yBot - 1,
+    out: { x: cargoX, y: yBot + 1 },
+    doorId: cargo.id,
+    requires: [],
+  });
 
   // Windows on the passenger and dining cars.
   for (const r of carRooms) {
@@ -87,7 +114,18 @@ export function layoutTrain(rng, W, H) {
     ground.tiles[idx(W, wx, yTop)] = TILE.WINDOW;
     const out = { x: wx, y: yTop - 1 };
     const inside = { x: wx, y: yTop + 1 };
-    const w = { id: windows.length, f: 0, x: wx, y: yTop, room: r.id, side: 'north', barred: false, state: 'closed', out, inside };
+    const w = {
+      id: windows.length,
+      f: 0,
+      x: wx,
+      y: yTop,
+      room: r.id,
+      side: 'north',
+      barred: false,
+      state: 'closed',
+      out,
+      inside,
+    };
     windows.push(w);
     addEntry({ kind: 'window', f: 0, x: inside.x, y: inside.y, out, windowId: w.id, requires: ['cut'] });
   }

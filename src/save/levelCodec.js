@@ -8,7 +8,21 @@ const CODEC_VERSION = 1;
 const MAX_SIDE = 200;
 const MAX_FLOORS = 12;
 const TILE_MAX = Object.keys(TILE).length - 1;
-const LISTS = ['rooms', 'doors', 'windows', 'vents', 'entries', 'loot', 'containers', 'guards', 'cameras', 'sensors', 'panels', 'civilians', 'keys'];
+const LISTS = [
+  'rooms',
+  'doors',
+  'windows',
+  'vents',
+  'entries',
+  'loot',
+  'containers',
+  'guards',
+  'cameras',
+  'sensors',
+  'panels',
+  'civilians',
+  'keys',
+];
 
 function rle(arr) {
   const out = [];
@@ -38,9 +52,34 @@ function unrle(pairs, n, Type) {
 }
 
 export function encodeLevel(B, meta = {}) {
-  const doc = { v: CODEC_VERSION, meta, W: B.W, H: B.H, ground: B.ground, type: B.type, difficulty: B.difficulty, modifiers: B.modifiers, seed: B.seed, footprint: B.footprint, corrY: B.corrY, stairTiles: B.stairTiles, liftTiles: B.liftTiles, schedule: B.schedule, securityRoom: B.securityRoom, exitZone: B.exitZone, grounds: B.grounds, placedTarget: B.placedTarget };
+  const doc = {
+    v: CODEC_VERSION,
+    meta,
+    W: B.W,
+    H: B.H,
+    ground: B.ground,
+    type: B.type,
+    difficulty: B.difficulty,
+    modifiers: B.modifiers,
+    seed: B.seed,
+    footprint: B.footprint,
+    corrY: B.corrY,
+    stairTiles: B.stairTiles,
+    liftTiles: B.liftTiles,
+    schedule: B.schedule,
+    securityRoom: B.securityRoom,
+    exitZone: B.exitZone,
+    grounds: B.grounds,
+    placedTarget: B.placedTarget,
+  };
   for (const k of LISTS) doc[k] = B[k];
-  doc.floors = B.floors.map((f) => ({ z: f.z, tiles: rle(f.tiles), room: rle(f.room), light: rle(Array.from(f.light, (v) => Math.round(v * 100))), surface: rle(f.surface) }));
+  doc.floors = B.floors.map((f) => ({
+    z: f.z,
+    tiles: rle(f.tiles),
+    room: rle(f.room),
+    light: rle(Array.from(f.light, (v) => Math.round(v * 100))),
+    surface: rle(f.surface),
+  }));
   return JSON.stringify(doc);
 }
 
@@ -53,16 +92,32 @@ export function decodeLevel(text) {
   }
   try {
     if (!d || d.v !== CODEC_VERSION) throw new Error('unknown level version');
-    if (!Number.isInteger(d.W) || !Number.isInteger(d.H) || d.W < 8 || d.H < 8 || d.W > MAX_SIDE || d.H > MAX_SIDE) throw new Error('impossible size');
-    if (!Array.isArray(d.floors) || d.floors.length < 1 || d.floors.length > MAX_FLOORS) throw new Error('bad floors');
-    if (!Number.isInteger(d.ground) || d.ground < 0 || d.ground >= d.floors.length) throw new Error('bad ground floor');
+    if (
+      !Number.isInteger(d.W) ||
+      !Number.isInteger(d.H) ||
+      d.W < 8 ||
+      d.H < 8 ||
+      d.W > MAX_SIDE ||
+      d.H > MAX_SIDE
+    )
+      throw new Error('impossible size');
+    if (!Array.isArray(d.floors) || d.floors.length < 1 || d.floors.length > MAX_FLOORS)
+      throw new Error('bad floors');
+    if (!Number.isInteger(d.ground) || d.ground < 0 || d.ground >= d.floors.length)
+      throw new Error('bad ground floor');
     for (const k of LISTS) if (!Array.isArray(d[k])) throw new Error(`missing ${k}`);
     const n = d.W * d.H;
     const floors = d.floors.map((f) => {
       const tiles = unrle(f.tiles, n, Uint8Array);
       for (const t of tiles) if (t > TILE_MAX) throw new Error('bad tile');
       const light = Float32Array.from(unrle(f.light, n, Uint8Array), (v) => Math.min(1, v / 100));
-      return { z: f.z | 0, tiles, room: unrle(f.room, n, Int16Array), light, surface: unrle(f.surface, n, Uint8Array) };
+      return {
+        z: f.z | 0,
+        tiles,
+        room: unrle(f.room, n, Int16Array),
+        light,
+        surface: unrle(f.surface, n, Uint8Array),
+      };
     });
     const B = { ...d, floors, missing: [] };
     delete B.v;
@@ -77,15 +132,26 @@ export function decodeLevel(text) {
 
 // Everything placed must be on the map, so nothing later indexes out of range.
 function checkBounds(B) {
-  const inMap = (o) => Number.isInteger(o.f) && o.f >= 0 && o.f < B.floors.length && Number.isInteger(o.x) && Number.isInteger(o.y) && o.x >= 0 && o.y >= 0 && o.x < B.W && o.y < B.H;
+  const inMap = (o) =>
+    Number.isInteger(o.f) &&
+    o.f >= 0 &&
+    o.f < B.floors.length &&
+    Number.isInteger(o.x) &&
+    Number.isInteger(o.y) &&
+    o.x >= 0 &&
+    o.y >= 0 &&
+    o.x < B.W &&
+    o.y < B.H;
   for (const k of ['doors', 'windows', 'containers', 'loot', 'cameras', 'panels', 'guards', 'civilians']) {
     for (const o of B[k]) if (!inMap(o)) throw new Error(`${k} out of bounds`);
   }
   for (const g of B.guards) {
-    if (!Array.isArray(g.route) || !g.route.length || !g.route.every(inMap)) throw new Error('bad guard route');
+    if (!Array.isArray(g.route) || !g.route.length || !g.route.every(inMap))
+      throw new Error('bad guard route');
   }
   if (!B.exitZone || !inMap(B.exitZone)) throw new Error('bad exit zone');
   for (const e of B.entries) {
-    if (!inMap(e) || !e.out || !Number.isInteger(e.out.x) || !Number.isInteger(e.out.y)) throw new Error('bad entry');
+    if (!inMap(e) || !e.out || !Number.isInteger(e.out.x) || !Number.isInteger(e.out.y))
+      throw new Error('bad entry');
   }
 }
