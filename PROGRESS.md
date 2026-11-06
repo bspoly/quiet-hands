@@ -16,7 +16,11 @@ Running log. Newest entry at the top. Each entry says what was done and what is 
 - Extreme sizes generate validly or refuse cleanly. Playtest hammers time controls, resizes mid-run and hides the tab.
 
 ## Phase 13: Performance (done)
-- `npm run perf`. See the numbers in the final summary of BALANCE and README. Tick cost is well under budget, memory is flat.
+- `npm run perf` and `npm run perf:render`, measured at 60 guards and 30 cameras on an expert casino.
+- Sim tick: mean 0.19 ms, p99 1.37 ms, worst 7.82 ms.
+- Tick plus canvas draw, flushed each frame, in headless Chromium with software rendering: mean 5.7 ms, p95 6.4 ms, worst 22.5 ms, against 16.7 ms for a 60 fps frame. Only the guards on the visible floor are drawn. Not measured on a real mid-range laptop.
+- Stress test, 500 runs: 16.6 s on one thread, 5.5 s on workers in the browser. The profile is flat, with no single hotspot, so no optimisation was attempted.
+- Memory: heap stays at 9 to 10 MB over 900 runs.
 
 ## Phase 12: Browser playtest (done)
 - `npm run playtest` plays the real game through every screen and fails on any console error. Found and fixed: stray text in the sidebar, the HUD rebuilding under the pointer and eating clicks, squashed guard lanes, the cinematic camera moving when nothing was playing, undo not restoring the crew.

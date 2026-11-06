@@ -17,6 +17,7 @@
     "debug-images": "node tools/debugImages.mjs",
     "docs:tunables": "node tools/tunablesTable.mjs",
     "perf": "node tools/perf.mjs",
+    "perf:render": "node tools/perfRender.mjs",
     "fuzz": "node tools/fuzz.mjs",
     "playtest": "node tools/playtest.mjs",
     "bundle": "node tools/bundle.mjs"

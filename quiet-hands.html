@@ -6731,6 +6731,9 @@ __mods["src/guards/guardSpawn.js"] = function (__exp) {
 __exp.createGuardForSpawn = createGuardForSpawn;
 // Spawns reinforcements part way through a run.
 const { createGuard } = __req("src/guards/guard.js");
+const { makeRoute } = __req("src/buildings/securityGen.js");
+
+const SWEEP_STOPS = 4;
 
 function createGuardForSpawn(world, type, f, x, y) {
   const id = world.guards.length;
@@ -6748,6 +6751,9 @@ function createGuardForSpawn(world, type, f, x, y) {
   g.pauseLeft = 0;
   g.shiftDone = true;
   g.radioNext = undefined;
+  // Police who have lost you sweep the building, each by their own route, not stand at the door.
+  const sweep = makeRoute(g.rng, world.B, f, SWEEP_STOPS);
+  if (sweep.length >= 2) g.route = sweep;
   return g;
 }
 

@@ -92,7 +92,8 @@ npm test
 | `npm run stress` | Stress tests sample plans |
 | `npm run bots` | Good and deliberately bad plans across seeds |
 | `npm run balance` | The balance sweep, which writes BALANCE.md |
-| `npm run perf` | Performance at 60 guards and 30 cameras |
+| `npm run perf` | Sim performance at 60 guards and 30 cameras |
+| `npm run perf:render` | Tick plus draw cost in a real browser at the same load |
 | `npm run fuzz` | Hostile plans and corrupted files |
 | `npm run playtest` | Plays the real game in Chromium, with screenshots in `playtest-out/` |
 | `npm run bundle` | Rebuilds `quiet-hands.html` |

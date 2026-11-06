@@ -295,6 +295,7 @@ These are rule changes made because a measurement looked wrong. Each has a test.
 - **Tiers are not a smooth curve in win rate.** The generator thins security until the solver wins, so Expert ends up with about the guards of Hard. Expert's difficulty comes from sensors, lock strength and level layout rather than headcount. Every tier is winnable; the numbers above are not strictly increasing in difficulty.
 - **Windows are the solver's favourite way in**, partly because it stops at two approaches and tries low-threat routes first. That says more about the solver than about what a player should do, but windows may still be slightly too good.
 - **Loud plans are a fixed template** with no fighting back, so their numbers are a floor. They are viable on about half of levels. A player reacting live does better.
+- **Mistakes are punished, but not always.** In \`npm run bots\`, solver plans succeed 71% of the time. A crew sprinting straight in with no caution succeeds 28% and is caught in 72% of runs, yet still comes out clean 16% of the time, and one that walks in and drills comes out clean 9%. Sparse levels can simply be empty at the right moment. That is believable, but it means recklessness sometimes pays.
 - These bots cannot judge how the game feels. That needs people.
 `;
 const path = new URL('../BALANCE.md', import.meta.url);
