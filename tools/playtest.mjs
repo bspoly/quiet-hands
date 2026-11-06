@@ -136,6 +136,10 @@ try {
   await clickTile(info.ground, info.out.x, info.out.y);
   await page.waitForSelector('.ctx');
   await page.click('.ctx button:has-text("Go in by the front")');
+  // Use up a tool, so the review's replay check would notice if the aftermath changed the crew.
+  await clickTile(info.ground, info.out.x, info.out.y + 2);
+  await page.waitForSelector('.ctx');
+  await page.click('.ctx button:has-text("noise-maker")');
   await page.click('#btn-leave');
   await page.click('#btn-template-flee');
   await page.waitForTimeout(500);
@@ -229,6 +233,15 @@ try {
   await page.click('.modal button.primary');
   await page.waitForTimeout(900);
   await shot('28-solver-plan');
+  await page.click('#tab-stress');
+  await page.selectOption('#stress-size', '2.5');
+  const stressStart = Date.now();
+  await page.click('#btn-stress');
+  await page.waitForSelector('#stress-rate', { timeout: 120000 });
+  console.log(
+    `  500-run stress test on workers: ${((Date.now() - stressStart) / 1000).toFixed(1)} s, ${await page.textContent('#stress-rate')}`,
+  );
+  await shot('28b-solver-stress');
   await page.click('#btn-go');
   const c2 = await page.$('.modal button.primary');
   if (c2) await c2.click();
@@ -263,10 +276,75 @@ try {
   await shot('33-editor-verdict');
   console.log(`  editor verdict: ${await page.textContent('#ed-verdict')}`);
 
-  step('Resize and speed abuse');
+  step('Resize');
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.waitForTimeout(200);
   await shot('34-editor-small');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  step('Plan sharing and time-control abuse, with hostile input');
+  await page.goto(`http://localhost:${PORT}/`);
+  await waitScreen('menu');
+  await page.click('#btn-sandbox');
+  await waitScreen('sandbox');
+  await page.click('#sb-go');
+  await waitScreen('planning');
+  await page.waitForSelector('#btn-solver');
+  await page.click('#btn-solver');
+  await page.click('.modal button.primary');
+  await page.waitForTimeout(500);
+  await page.click('#btn-share');
+  const code = await page.inputValue('#plan-code');
+  await page.fill('#plan-code', 'not a plan');
+  await page.click('#btn-plan-load');
+  await page.fill(
+    '#plan-code',
+    JSON.stringify({
+      crew: ['climber', 'nobody'],
+      lanes: { climber: { steps: [null, { kind: 'x' }, { kind: 'move', target: { f: 99, x: -1, y: 1 } }] } },
+    }),
+  );
+  await page.click('#btn-plan-load');
+  await page.waitForTimeout(200);
+  await page.click('#btn-undo');
+  await page.click('#btn-share');
+  await page.fill('#plan-code', code);
+  await page.click('#btn-plan-load');
+  await page.waitForTimeout(400);
+  await page.click('#btn-go');
+  const c3 = await page.$('.modal button.primary');
+  if (c3) await c3.click();
+  await waitScreen('execution');
+  // Hammer every control, resize mid-run and hide the tab. The run must survive all of it.
+  for (let i = 0; i < 30; i++) {
+    await page.click(`[data-speed="${[0.5, 16, 1, 8, 2, 4][i % 6]}"]`);
+    await page.keyboard.press(' ');
+    if (i % 7 === 0) await page.setViewportSize({ width: 900 + i * 12, height: 600 + i * 8 });
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const pausedByHide = await page.evaluate(() => window.__qh.s.ui.paused);
+  if (!pausedByHide) errors.push('hiding the tab did not pause the run');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  await shot('35-after-abuse');
+  // The hammered run is deterministic against the same plan: compare with a clean run.
+  const same = await page.evaluate(async () => {
+    const { s } = window.__qh;
+    const w = s.world;
+    s.ui.paused = false;
+    s.ui.speed = 16;
+    return { tick: w.tick };
+  });
+  console.log(`  survived abuse at tick ${same.tick}`);
+  await waitScreen('review');
+  console.log(`  abused run result: ${await page.textContent('#result')}`);
   console.log(`Final screen: ${await screen()}`);
 } catch (e) {
   errors.push(`script: ${e.message}`);

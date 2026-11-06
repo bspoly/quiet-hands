@@ -12,6 +12,8 @@ const DEFS = {
   walkSpeed: [1.6, 0.5, 4, 'Tiles per second when walking.'],
   sneakSpeed: [0.9, 0.3, 2, 'Tiles per second when sneaking. Quiet and low profile.'],
   runSpeed: [3.2, 1.5, 6, 'Tiles per second when running. Loud and very visible.'],
+  staminaTime: [25, 5, 120, 'Seconds of running before a crew member tires and guards can run them down.'],
+  tiredRunScale: [0.78, 0.4, 1, 'Run speed multiplier once tired.'],
   ventSpeedScale: [0.45, 0.2, 1, 'Speed multiplier while crawling through a vent.'],
   carrySlowPerKg: [0.012, 0, 0.05, 'Fractional speed lost per kilogram carried above the free allowance.'],
   carryFreeKg: [8, 0, 30, 'Kilograms a crew member can carry without slowing down.'],

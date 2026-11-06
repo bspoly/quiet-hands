@@ -4,6 +4,7 @@
 import { put, h, clear, clock, money } from '../dom.js';
 import { MapView } from '../mapView.js';
 import { startReal } from '../mission.js';
+import { runToEnd } from '../../sim/engine.js';
 import { explainRun, guardStateTimeline } from '../../analysis/explain.js';
 import { evaluateRun, ACHIEVEMENTS } from '../../campaign/achievements.js';
 import { applyAftermath } from '../../campaign/campaign.js';
@@ -42,7 +43,7 @@ export function reviewScreen(app, { op, world }) {
     ui.t = Math.max(0, Math.min(outcome.time, t));
     const tick = Math.round(ui.t / world.dt);
     if (!ui.replay || ui.replay.tick > tick) {
-      ui.replay = startReal(op, run.variation, run.orders);
+      ui.replay = startReal(op, run.variation, run.orders, run.members);
       map.renderer.lastEventIdx = 0;
     }
     while (ui.replay.tick < tick && !ui.replay.outcome) ui.replay.step();
@@ -306,6 +307,12 @@ export function reviewScreen(app, { op, world }) {
       h('div', `Heat +${r.heatGained}, reputation +${r.repGained}.`),
       r.lines.map((l) => h('div.warn', l)),
     );
+  }
+
+  // A replay is only worth anything if it is exactly what happened, so check every time.
+  const proof = runToEnd(startReal(op, run.variation, run.orders, run.members));
+  if (JSON.stringify(proof) !== JSON.stringify(outcome)) {
+    console.error(`Replay diverged: ${JSON.stringify(proof)} against ${JSON.stringify(outcome)}`);
   }
 
   renderBar();

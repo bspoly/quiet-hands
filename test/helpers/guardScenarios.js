@@ -3,6 +3,7 @@
 import { generateBuilding } from '../../src/buildings/generator.js';
 import { World } from '../../src/sim/world.js';
 import { createCrewAgent } from '../../src/crew/agent.js';
+import { updateStamina, runStaminaScale } from '../../src/crew/visibility.js';
 import { followPath, hasPath, pathTo } from '../../src/sim/agent.js';
 import { nearestPassable } from '../../src/sim/pathfind.js';
 import { WALKABLE, TILE } from '../../src/buildings/tiles.js';
@@ -72,7 +73,8 @@ export const SCENARIOS = {
       const n = nearestPassable(world.grid, c.f, x, cor.y, openEverything, 4);
       if (n >= 0) pathTo(world, c, n, openEverything);
     }
-    const r = followPath(world, c, world.tun.runSpeed, dt, () => true);
+    updateStamina(c, world.tun, dt);
+    const r = followPath(world, c, world.tun.runSpeed * runStaminaScale(c, world.tun), dt, () => true);
     c.moving = r === 'moving';
     world.emitNoise(c.f, c.x, c.y, world.tun.noiseRun * 0.2, 'footstep', c.id);
   },

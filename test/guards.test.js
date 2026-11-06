@@ -86,6 +86,17 @@ test('the camera monitor cannot be baited away from the desk by noise', () => {
   }
 });
 
+test('regression: a guard re-pathing mid-tile never clips a closed door', () => {
+  const r = runGuardScenario({ seed: 'h4', type: 'lab', scenario: 'runCircles', seconds: 300 });
+  assert.deepEqual(r.problems, []);
+});
+
+test('regression: a long chase ends in a catch, it does not run until the police come', () => {
+  const r = runGuardScenario({ seed: 'h1', type: 'train', scenario: 'runCircles', seconds: 300 });
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.caught);
+});
+
 test('every guard state has a defined rank', () => {
   for (const s of Object.values(STATE)) assert.ok(RANK[s] !== undefined, s);
 });

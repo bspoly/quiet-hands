@@ -15,6 +15,7 @@ import {
   stressReport,
 } from '../src/analysis/stress.js';
 import { banterFor } from '../src/ui/banter.js';
+import { updateStamina, runStaminaScale } from '../src/crew/visibility.js';
 import { BUILDING_TYPE_IDS } from '../src/data/buildingTypes.js';
 import { fullIntel, createIntel } from '../src/campaign/casing.js';
 import { dailySeed } from '../src/sim/rng.js';
@@ -79,6 +80,81 @@ test('impossible timelines end cleanly: circular signals, waits past the cap, fo
   const late = createPlan('x', ['safecracker']);
   late.lanes.safecracker.steps.push(S.wait({ kind: 'at', value: 1e9 }));
   assert.ok(runToEnd(createRun(B, [crew[0]], late, { tuning: { maxHeistTime: 300 } })).time <= 301);
+});
+
+test('regression: a move with an empty reference is dropped, not run', () => {
+  const crew = [standardMember('safecracker')];
+  const { plan, warnings } = sanitizePlan(
+    { lanes: { safecracker: { steps: [{ kind: 'move', target: { ref: '' } }] } } },
+    B,
+    crew,
+  );
+  assert.equal(plan.lanes.safecracker.steps.length, 0);
+  assert.ok(warnings.length);
+  runToEnd(createRun(B, crew, plan));
+});
+
+test('the vault time lock releases biometric doors on schedule, then seals them again', () => {
+  const b = generateBuilding({ seed: 'vault', type: 'bank' });
+  const v = b.schedule.vaultWindow;
+  assert.ok(v, 'a bank has a vault window');
+  const w = createRun(
+    { ...b, guards: [], cameras: [], sensors: [], civilians: [] },
+    [standardMember('driver')],
+    createPlan('x', ['driver']),
+  );
+  const door = w.doors.find((d) => d.lock.type === 'biometric');
+  assert.ok(!door.outageOpen);
+  w.tun.idleEndTime = 1e9;
+  w.run(v.at + 1);
+  assert.ok(door.outageOpen, 'open in the window');
+  w.run(v.length + 1);
+  assert.ok(!door.outageOpen, 'sealed after');
+});
+
+test('an inside person starts in the building, in uniform, with a staff card', () => {
+  const m = standardMember('inside');
+  const w = createRun(B, [m], createPlan('x', [m.id]));
+  const c = w.crew[0];
+  assert.ok(c.disguised);
+  assert.ok(w.teamCard >= 1);
+  const room = B.floors[c.f].room[Math.floor(c.y) * B.W + Math.floor(c.x)];
+  assert.ok(room >= 0, 'inside a room');
+});
+
+test('regression: someone who stayed at the van is not arrested when the job ends', () => {
+  const crew = [standardMember('driver'), standardMember('safecracker')];
+  const plan = createPlan(
+    'x',
+    crew.map((m) => m.id),
+  );
+  plan.lanes.safecracker.steps.push(S.enter(B.entries[0].id), S.exit());
+  const out = runToEnd(createRun({ ...B, guards: [], cameras: [], sensors: [], civilians: [] }, crew, plan));
+  assert.ok(out.escaped.includes('driver'), JSON.stringify(out.escaped));
+  assert.deepEqual(out.leftBehind, []);
+});
+
+test('regression: anyone left inside at the end is still left behind', () => {
+  const m = standardMember('safecracker');
+  const plan = createPlan('x', [m.id]);
+  plan.lanes[m.id].steps.push(S.enter(B.entries.find((e) => e.kind === 'front').id));
+  const out = runToEnd(createRun({ ...B, guards: [], cameras: [], sensors: [], civilians: [] }, [m], plan));
+  assert.deepEqual(out.leftBehind, [m.id]);
+});
+
+test('exploit: nobody can outrun a guard forever', () => {
+  const c = { posture: 'run', moving: true };
+  const tun = { staminaTime: 25, tiredRunScale: 0.78 };
+  assert.equal(runStaminaScale(c, tun), 1);
+  for (let i = 0; i < 260; i++) updateStamina(c, tun, 0.1);
+  const tired = runStaminaScale(c, tun);
+  assert.ok(tired < 1, 'tires after a sustained run');
+  // A tired runner is slower than a guard at full run, so a chase ends.
+  const w = createRun(B, [standardMember('muscle')], createPlan('x', ['muscle']));
+  assert.ok(w.tun.runSpeed * tired < w.tun.guardRunSpeed);
+  c.moving = false;
+  for (let i = 0; i < 600; i++) updateStamina(c, tun, 0.1);
+  assert.equal(runStaminaScale(c, tun), 1, 'rest brings it back');
 });
 
 test('no crew at all, and crew with empty lanes, end the run', () => {

@@ -10,12 +10,30 @@ const LIFT_TIME = 4;
 const DOOR_OPEN_TIME = 0.4;
 const ARRIVE_EPS = 1e-3;
 const TAU = Math.PI * 2;
+const LINE_SAMPLES = [0.2, 0.4, 0.6, 0.8];
 
 export function agentNode(world, a) {
   return nodeOf(world.grid, a.f, a.x, a.y);
 }
 
-export function setPath(a, path) {
+// Agents walk straight from where they stand to the next tile's centre. Coming off a re-path
+// mid-tile, that line can clip the corner of a third tile, which may be a wall or a closed door.
+// If it would, step back to the middle of this tile first, so movement stays on the tile graph.
+function clipsThirdTile(world, a, node) {
+  const n = decodeNode(world.grid, node, scratch);
+  if (n.f !== a.f) return false;
+  const ox = Math.floor(a.x);
+  const oy = Math.floor(a.y);
+  for (const t of LINE_SAMPLES) {
+    const tx = Math.floor(a.x + (n.x + 0.5 - a.x) * t);
+    const ty = Math.floor(a.y + (n.y + 0.5 - a.y) * t);
+    if ((tx !== ox || ty !== oy) && (tx !== n.x || ty !== n.y)) return true;
+  }
+  return false;
+}
+
+export function setPath(world, a, path) {
+  if (path.length && clipsThirdTile(world, a, path[0])) path = [agentNode(world, a), ...path];
   a.path = path;
   a.pathIdx = 0;
   a.doorWait = 0;
@@ -35,7 +53,7 @@ export function hasPath(a) {
 export function pathTo(world, a, target, rules) {
   const path = findPath(world.pf, world.grid, agentNode(world, a), target, rules);
   if (!path) return false;
-  setPath(a, path);
+  setPath(world, a, path);
   return true;
 }
 

@@ -87,8 +87,10 @@ function realOptions(op, variation, orders) {
   };
 }
 
-export function startReal(op, variation, orders = []) {
-  return createRun(op.B, op.members, op.plan, realOptions(op, variation, orders));
+// members defaults to the crew as they stand. A replay passes the snapshot taken at the start
+// of the run, because the aftermath changes the real crew (tools used, injuries).
+export function startReal(op, variation, orders = [], members = op.members) {
+  return createRun(op.B, members, op.plan, realOptions(op, variation, orders));
 }
 
 export function stressOptions(op, runs) {

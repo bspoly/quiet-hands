@@ -23,7 +23,7 @@ export function prepareLevel(params) {
     B: generateBuilding({
       ...params,
       seed: res.seed,
-      tuning: { guardDensity: res.density, cameraDensity: res.density },
+      tuning: { guardDensity: res.density, cameraDensity: res.density, sensorDrop: res.sensorDrop },
     }),
   });
   const inline = () =>

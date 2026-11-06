@@ -4,7 +4,7 @@ import { followPath, hasPath, clearPath, setPath, agentNode, turnToward } from '
 import { nodeOf, decodeNode, findPath } from '../sim/pathfind.js';
 import { describeAction, chooseOpenMethod, isLocked, resolveRef, REACH, carriedWeight } from './actions.js';
 import { updateStress } from './stress.js';
-import { updateVisibility } from './visibility.js';
+import { updateVisibility, updateStamina, runStaminaScale } from './visibility.js';
 import { tileExposed, nearestHiddenTile, laserBlocks, onLaserCell } from './caution.js';
 import { SURFACE_NOISE, TILE, DIRS8 } from '../buildings/tiles.js';
 import { memberScale } from './members.js';
@@ -188,6 +188,7 @@ function speedFor(world, c) {
   const s = c.member.stats;
   let base = c.posture === 'sneak' ? tun.sneakSpeed : c.posture === 'run' ? tun.runSpeed : tun.walkSpeed;
   base *= 0.85 + s.speed * 0.05;
+  if (c.posture === 'run') base *= runStaminaScale(c, tun);
   const free = tun.carryFreeKg + memberScale(c.member, 'carryBonus') - 1 + (s.strength - 3) * 3;
   const over = Math.max(0, carriedWeight(world, c) - free);
   base *= Math.max(tun.minCarrySpeedScale, 1 - over * tun.carrySlowPerKg);
@@ -425,7 +426,7 @@ function cautionHold(world, c, step, dt) {
     const path =
       node >= 0 ? findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false)) : null;
     if (path) {
-      setPath(c, path);
+      setPath(world, c, path);
       c.evading = true;
       return false;
     }
@@ -442,7 +443,7 @@ function cautionHold(world, c, step, dt) {
     if (node >= 0) {
       const path = findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false));
       if (path) {
-        setPath(c, path);
+        setPath(world, c, path);
         c.evading = true;
         lane.waited = (lane.waited ?? 0) + EVADE_WAIT_COST;
         world.log('evade', { actor: c.id, f: c.f, x: c.x, y: c.y });
@@ -494,7 +495,7 @@ function runMove(world, c, dt, step, goal, arrivedFn) {
       return;
     }
     c.lane.noRoute = 0;
-    setPath(c, path);
+    setPath(world, c, path);
     if (!path.length) {
       arrivedFn();
       return;
@@ -589,7 +590,7 @@ function runAction(world, c, dt, step) {
           return;
         }
         lane.noRoute = 0;
-        setPath(c, a.path);
+        setPath(world, c, a.path);
       }
       if (
         !c.transit &&
@@ -651,7 +652,7 @@ function runFollow(world, c, dt, step) {
     }
     if (!hasPath(c)) {
       const a = approachNode(world, c, d.x, d.y, d.f, false);
-      if (a) setPath(c, a.path);
+      if (a) setPath(world, c, a.path);
     }
     walk(world, c, dt, step);
     return;
@@ -676,7 +677,7 @@ function runFollow(world, c, dt, step) {
     lane.repath = REPATH_FOLLOW;
     const n = nodeOf(world.grid, leader.f, leader.x, leader.y);
     const path = findPath(world.pf, world.grid, agentNode(world, c), n, rulesFor(world, c, false));
-    if (path) setPath(c, path);
+    if (path) setPath(world, c, path);
   }
   if (!c.transit && cautious && cautionHold(world, c, step, dt)) return;
   const r = walk(world, c, dt, step);
@@ -801,6 +802,7 @@ function openEntry(world, c, e, lane, spec) {
 }
 
 export function crewStep(world, c, dt) {
+  updateStamina(c, world.tun, dt);
   updateStress(world, c, dt);
   updateVisibility(world, c);
   c.moving = false;

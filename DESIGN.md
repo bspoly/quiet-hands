@@ -133,7 +133,9 @@ lightFactor    = lerp(darkLight, 1, light)   (torch light counts in a guard's fo
 effectiveRange = range * lerp(darkRangeScale, 1, light)
 ```
 
-Point-blank: a target within `pointBlank` tiles inside the cone is detected instantly. Touching (same tile) is always instant. These are the only instant detections.
+Point-blank: a target within `pointBlank` tiles inside the cone is detected very fast, over `pointBlankTime` seconds, but it still visibly builds. Only a guard physically touching you, within `touchRange`, is instant. Being spotted is also not being caught: a guard needs `catchTime` seconds in reach to get hold of someone.
+
+Crew hear guards through walls and doors within `crewHearGuard` tiles. Cautious crew treat a guard's predicted footsteps as a threat even with no line of sight, and the map draws a ripple for any guard heard but not seen, so the player gets the same warning. See BALANCE.md for why this exists.
 
 ### 3.3 Hearing
 
@@ -210,28 +212,30 @@ A silent alarm (sensors wired to a silent panel) skips straight to the police ca
 ## 5. Plan timeline format
 
 ```js
-Plan = {
-  version: 1,
-  levelSeed, crew: [memberId],
-  startTime,                             // in-world seconds since midnight
-  lanes: { [memberId]: Lane },
+Plan = { version: 1, level, crew: [memberId], lanes: { [memberId]: Lane } }
+Lane = {
+  steps: [Step], branches: { [name]: [Step] }, contingencies: [Contingency],
+  start: { f, x, y },                    // sandbox only: free placement
 }
-Lane = { entry: entryId, steps: [Step], branches: { [name]: [Step] } }
 Step = {
-  id, kind: 'move'|'wait'|'action'|'signal'|'follow'|'exit',
-  target: { f, x, y } | { ref: 'door:3' | 'guard:2' | 'camera:1' | 'loot:4' | 'panel:0' | 'member:m1' },
-  action: 'pick'|'hack'|'crack'|'drill'|'thermite'|'grab'|'ko'|'tranq'|'tie'|'drag'|'hide'|
-          'loop'|'emp'|'smoke'|'jam'|'distract'|'cut'|'climb'|'disguise'|'takeRadio'|'takeKeycard',
-  mode: 'sneak'|'walk'|'run', cautious: bool,
-  trigger: { kind: 'now'|'at'|'signal'|'clear'|'guardLeaves'|'cameraAway'|'after', value },
-  timeout,                               // seconds before the step counts as failed
-  onFail: branchName | 'continue' | 'abort',
+  id, kind: 'move'|'wait'|'action'|'signal'|'follow'|'exit'|'enter',
+  target: { f, x, y } | { ref: 'door:3' | 'guard:2' | 'camera:1' | 'loot:4' | 'panel:0' | 'container:2' | 'key:ring' },
+  action: 'open'|'pick'|'hack'|'crack'|'drill'|'thermite'|'cut'|'smash'|'keycard'|'badge'|'key'|
+          'grab'|'takeKey'|'takeKeycard'|'takeRadio'|'ko'|'tranq'|'tie'|'hide'|'loop'|'disarm'|'loopAll'|
+          'breaker'|'emp'|'smoke'|'jam'|'distract'|'disguise'|'drop',
+  entry,                                 // for kind 'enter': index into the building's entries
+  member, until,                         // for kind 'follow': who to follow, and until which signal
+  seconds,                               // for kind 'wait', after the trigger fires
+  mode: 'sneak'|'walk'|'run', cautious: bool, autoOpen: bool,
+  trigger: { kind: 'now'|'at'|'signal'|'clear'|'guardLeaves'|'cameraAway'|'after', value, guard, camera, room, tile },
+  timeout,                               // patience: seconds to wait for a clear moment before committing
+  onFail: branchName | 'abort',
   signal,                                // for kind 'signal'
 }
-Contingency = { member, on: 'spotted'|'alarm'|'police'|'teammateDown'|'stepFailed', branch }
+Contingency = { on: 'spotted'|'alarm'|'police'|'teammateDown'|'stepFailed', branch }
 ```
 
-A lane is a list of steps executed in order. A step first waits for its trigger, then performs its action. Contingencies interrupt the lane and jump to a named branch. Live orders during execution are recorded as `{ tick, member, order }` and replayed exactly.
+A lane is a list of steps executed in order. A step first waits for its trigger, then performs its action. A move with `autoOpen` deals with locked doors in its way, using the quietest method its crew member has, or waits for a follower who can do it silently. Contingencies interrupt the lane and jump to a named branch, once each. Live orders during execution are recorded as `{ tick, type, member, ... }` and replayed exactly. `sanitizePlan` makes any input safe to run, dropping what it cannot understand with a warning.
 
 ## 6. Tunables
 
@@ -246,6 +250,8 @@ All tunables live in `src/data/tunables.js` with a default, a minimum, a maximum
 | `walkSpeed` | 1.6 | 0.5 | 4 | Tiles per second when walking. |
 | `sneakSpeed` | 0.9 | 0.3 | 2 | Tiles per second when sneaking. Quiet and low profile. |
 | `runSpeed` | 3.2 | 1.5 | 6 | Tiles per second when running. Loud and very visible. |
+| `staminaTime` | 25 | 5 | 120 | Seconds of running before a crew member tires and guards can run them down. |
+| `tiredRunScale` | 0.78 | 0.4 | 1 | Run speed multiplier once tired. |
 | `ventSpeedScale` | 0.45 | 0.2 | 1 | Speed multiplier while crawling through a vent. |
 | `carrySlowPerKg` | 0.012 | 0 | 0.05 | Fractional speed lost per kilogram carried above the free allowance. |
 | `carryFreeKg` | 8 | 0 | 30 | Kilograms a crew member can carry without slowing down. |

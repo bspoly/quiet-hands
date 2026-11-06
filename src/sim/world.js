@@ -325,6 +325,18 @@ export class World {
     }
   }
 
+  // The vault time lock. Secure doors release on schedule for staff, then seal again. A planner
+  // who knows the time can walk through without touching the lock.
+  updateVaultTimer() {
+    const v = this.B.schedule.vaultWindow;
+    if (!v) return;
+    const open = this.t >= v.at && this.t < v.at + v.length;
+    if (open === !!this.vaultOpen) return;
+    this.vaultOpen = open;
+    for (const d of this.doors) if (d.lock.type === 'biometric') d.outageOpen = open;
+    this.log(open ? 'vaultOpen' : 'vaultSealed', {});
+  }
+
   updateBreaker() {
     if (this.breakerUntil && this.t >= this.breakerUntil) {
       this.breakerUntil = 0;
@@ -359,6 +371,7 @@ export class World {
     if (this.preStep) this.preStep(this, dt);
     this.updateOutage();
     this.updateBreaker();
+    this.updateVaultTimer();
     this.updateTimedEffects();
     if (this.crewStep) for (const c of this.crew) if (c.active) this.crewStep(this, c, dt);
     updateCameras(this, dt);

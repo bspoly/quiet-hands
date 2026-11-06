@@ -24,6 +24,17 @@ export function updateVisibility(world, c) {
 
 const STILL_FACTOR = 0.75;
 
+// Nobody sprints forever. Without this, a crew member faster than the guards could run in
+// circles and never be caught. Rest brings it back at half the rate it went.
+export function updateStamina(c, tun, dt) {
+  const running = c.posture === 'run' && c.moving;
+  c.runT = Math.max(0, Math.min(tun.staminaTime * 2, (c.runT ?? 0) + (running ? dt : -dt / 2)));
+}
+
+export function runStaminaScale(c, tun) {
+  return (c.runT ?? 0) >= tun.staminaTime ? tun.tiredRunScale : 1;
+}
+
 // Does a guard take this crew member for someone who belongs here? Only a disguised crew
 // member behaving normally in an area their cover allows.
 export function crewLegitimate(world, c, g) {

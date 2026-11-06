@@ -5,7 +5,7 @@ import { serialize, deserialize } from '../../save/save.js';
 import { ACHIEVEMENTS } from '../../campaign/achievements.js';
 import { dailySeed, hashString } from '../../sim/rng.js';
 import { BUILDING_TYPE_IDS, BUILDING_TYPES } from '../../data/buildingTypes.js';
-import { buildMission, campaignTuning } from '../mission.js';
+import { buildMission } from '../mission.js';
 import { clock, money } from '../dom.js';
 
 export function menuScreen(app) {
@@ -96,7 +96,6 @@ async function startDaily(app) {
       kind: 'daily',
       title: `Daily: ${BUILDING_TYPES[type].label}`,
       params: { seed, type, difficulty: 2 },
-      tuning: campaignTuning({ save: {} }),
     });
     app.go('planning', { op });
   } catch (e) {

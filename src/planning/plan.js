@@ -148,7 +148,7 @@ function validTile(B, f, x, y) {
 function cleanTarget(step, B) {
   const t = step.target;
   if (!t || typeof t !== 'object') return null;
-  if (typeof t.ref === 'string') return { ref: t.ref.slice(0, 40) };
+  if (typeof t.ref === 'string') return t.ref ? { ref: t.ref.slice(0, 40) } : null;
   if (validTile(B, t.f, t.x, t.y)) return { f: t.f, x: t.x, y: t.y };
   return null;
 }

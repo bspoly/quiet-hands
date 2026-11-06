@@ -12,6 +12,7 @@ const REPATH_PURSUIT = 0.5;
 const LOOK_TIME = 2.2;
 const DOOR_CLOSE_DIST = 1.4;
 const HOTSPOT_DECAY = 0.5;
+const CATCH_FADE = 0.1;
 const scratch = {};
 
 export function enter(world, g, state) {
@@ -433,7 +434,11 @@ function updatePursuing(world, g, dt) {
       g.catchT = 0;
       world.catchCrew(g, c);
     }
-  } else g.catchT = 0;
+  } else {
+    // Near misses add up, and fade slowly. If each one reset this, a door or a doubling-back
+    // would keep a runner free for as long as they liked.
+    g.catchT = Math.max(0, (g.catchT ?? 0) - dt * CATCH_FADE);
+  }
 }
 
 function updateReturning(world, g, dt) {

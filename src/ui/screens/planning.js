@@ -110,6 +110,8 @@ export function planningScreen(app, { op }) {
     if (!from.length) return;
     to.push(JSON.stringify(op.plan));
     op.plan = JSON.parse(from.pop());
+    // The crew is part of the plan, so it comes back too.
+    op.members = op.plan.crew.map((id) => op.roster.find((m) => m.id === id)).filter(Boolean);
     if (!op.plan.lanes[ui.selected]) ui.selected = op.members[0]?.id ?? null;
     planChanged();
   }
@@ -211,6 +213,7 @@ export function planningScreen(app, { op }) {
         ),
         op.kind === 'campaign' && h('div', 'Intel: ', pct(intelCoverage(op.B, op.intel))),
       ),
+      scheduleSection(),
       h(
         'div.sec',
         h('h3', 'Crew on this job'),
@@ -343,6 +346,15 @@ export function planningScreen(app, { op }) {
               },
               'Show me a working plan',
             ),
+          h(
+            'button',
+            {
+              id: 'btn-share',
+              tip: 'Trade plans for this seed: send a code to a friend, or try to beat theirs.',
+              onclick: sharePlan,
+            },
+            'Share or load a plan',
+          ),
         ),
       ),
       h(
@@ -375,6 +387,23 @@ export function planningScreen(app, { op }) {
     );
   }
 
+  // What an insider told you. Times are in the same clock as the timeline.
+  function scheduleSection() {
+    if (!op.intel.schedule) return null;
+    const s = op.B.schedule;
+    const row = (label, t, tip) =>
+      h('div.row', { tip }, h('span.dim', label), h('span.mono.right', clock(t)));
+    return h(
+      'div.sec',
+      { id: 'schedule' },
+      h('h3', 'The schedule'),
+      row('Shift change', s.shiftAt, 'Guards hand over, the monitor looks away, and routes reverse.'),
+      s.vaultWindow &&
+        row('Vault time lock opens', s.vaultWindow.at, `Secure doors release for ${s.vaultWindow.length} s.`),
+      s.outage && row('Power cut', s.outage.at, `Lights, cameras and sensors die for ${s.outage.length} s.`),
+    );
+  }
+
   function countSignals() {
     let n = 0;
     for (const id of op.plan.crew) n += op.plan.lanes[id].steps.filter((s) => s.kind === 'signal').length;
@@ -403,6 +432,47 @@ export function planningScreen(app, { op }) {
       }
     });
     app.toast('Everyone will run for the van if the alarm goes off.');
+  }
+
+  // A plan code is the plan itself. Anything odd in one is dropped by sanitizePlan on the way in.
+  function sharePlan() {
+    const box = h('textarea', { rows: 8, id: 'plan-code', value: JSON.stringify(op.plan) });
+    const load = () => {
+      let raw;
+      try {
+        raw = JSON.parse(box.value);
+      } catch {
+        return app.toast('That is not a plan code.', 'bad');
+      }
+      const ids = (Array.isArray(raw?.crew) ? raw.crew : []).filter((id) =>
+        op.roster.some((m) => m.id === id),
+      );
+      if (!ids.length) return app.toast('None of that crew is available here.', 'bad');
+      edit(() => {
+        setCrew(op, ids);
+        const { plan, warnings } = sanitizePlan(raw, op.B, op.members);
+        op.plan = plan;
+        if (warnings.length) app.toast(`Loaded, with ${warnings.length} problems dropped.`, 'bad');
+        ui.selected = ids[0];
+        ui.list = 'main';
+        ui.step = null;
+      });
+      app.closeModal();
+      app.toast('Plan loaded.');
+    };
+    app.modal(
+      h('h2', 'Share or load a plan'),
+      h(
+        'p.dim',
+        `Works for this exact target: seed ${op.B.seed}. Same seed and same plan always play out the same way.`,
+      ),
+      box,
+      h(
+        'div.row',
+        h('button.primary', { id: 'btn-plan-load', onclick: load }, 'Load this plan'),
+        h('button', { onclick: () => app.closeModal() }, 'Close'),
+      ),
+    );
   }
 
   function loadSolver() {
@@ -568,11 +638,14 @@ export function planningScreen(app, { op }) {
     const spans = ui.list === 'main' || m.id !== ui.selected ? (ui.preview?.spans[m.id] ?? []) : [];
     const track = h('div.tl-track', { style: { width: `${width}px` } });
     let cursor = 0;
+    let endPx = 0;
     for (const s of steps) {
       const span = spans.find((x) => x.step === s.id);
-      const left = span ? span.from : cursor;
+      // Very short steps get a minimum width. Push the next one along so none is ever covered.
+      const left = Math.max(span ? span.from : cursor, endPx / PX_PER_S);
       const seconds = span ? Math.max(0.1, span.to - span.from) : UNREACHED_S;
       cursor = left + seconds;
+      endPx = left * PX_PER_S + Math.max(MIN_BLOCK_PX, seconds * PX_PER_S);
       const titled = stepTitle(s);
       const block = h(
         `div.tl-block.kind-${s.kind}${span ? '' : '.unreached'}${s.id === ui.step ? '.sel' : ''}${fragility(s.id)}`,
@@ -907,7 +980,11 @@ export function planningScreen(app, { op }) {
             [2.5, `${T.stressRuns * (1 + lvl) * 2.5} runs`],
           ],
           ui.stressSize ?? 1,
-          (v) => (ui.stressSize = +v),
+          (v) => {
+            ui.stressSize = +v;
+            renderRight();
+          },
+          { id: 'stress-size' },
         ),
         ui.stressProgress === null
           ? h(

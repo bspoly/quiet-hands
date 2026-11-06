@@ -6,6 +6,7 @@ import { createCrewAgent } from '../crew/agent.js';
 import { crewStep, installLane, abortToExit, triggerBranch } from '../crew/executor.js';
 import { sanitizePlan } from '../planning/plan.js';
 import { LOOT_KINDS } from '../data/loot.js';
+import { freeTileIn } from '../buildings/layout.js';
 
 const GETAWAY_POLICE_SCALE = 0.1;
 const PLATE_AVOID = 200;
@@ -64,8 +65,16 @@ export function createRun(B, members, rawPlan, opts = {}) {
       c.y = lane.start.y + 0.5;
     }
     if (c.member.role === 'inside') {
+      // They work here: already in uniform, with a staff card, somewhere staff belong.
       c.disguised = true;
       world.teamCard = Math.max(world.teamCard, 1);
+      const home = B.rooms.find((r) => r.kind === 'staff' || r.kind === 'kitchen' || r.kind === 'office');
+      const t = home && !lane?.start ? freeTileIn(B, home) : null;
+      if (t) {
+        c.f = home.f;
+        c.x = t.x + 0.5;
+        c.y = t.y + 0.5;
+      }
     }
   }
   return world;
@@ -139,11 +148,15 @@ function getawayResult(world) {
 }
 
 function finish(world, reason) {
+  const z = world.B.exitZone;
   for (const c of world.crew) {
-    if (c.active) {
-      c.status = 'left behind';
-      c.active = false;
-    }
+    if (!c.active) continue;
+    c.active = false;
+    // Anyone still at the van when the job ends is already away. Anyone else is not.
+    if (c.f === z.f && c.x >= z.x && c.y >= z.y && c.x < z.x + z.w && c.y < z.y + z.h) {
+      c.status = 'escaped';
+      for (const id of c.carrying) world.secured.push(id);
+    } else c.status = 'left behind';
   }
   const lootItems = world.secured.map((id) => world.loot[id]);
   const raw = lootItems.reduce((sum, l) => sum + l.value, 0);

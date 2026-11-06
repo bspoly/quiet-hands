@@ -276,6 +276,27 @@ const lines = [
   `- Captures: ${fair.captures}. Captures by a guard who had never seen the target: ${fair.unexplainedCaptures}. This should be 0.`,
   '',
 ];
+const FINDINGS = `## What the sweeps found, and what changed because of them
+
+These are rule changes made because a measurement looked wrong. Each has a test.
+
+1. **Most detections were cheap.** The first sweep showed 89% of guard spottings were "instant" at about 1 tile, and sight at range barely mattered. Now point blank builds over \`pointBlankTime\`, only touching is instant, and \`catchTime\` separates being seen from being caught. \`detectTime\`, \`sneakVisibility\` and \`darkLight\` were raised so distant cones matter.
+2. **Door-in-the-face.** Even after that, a third of first spottings gave under 1.5 s of warning: a guard came through a door nobody could see through. Crew now hear guards within \`crewHearGuard\` tiles, cautious crew treat predicted footsteps as a threat, and the map shows a ripple for anyone heard but not seen. That cut the cheap kind from 33% to about 7%. What remains is mostly guards arriving by the stairs.
+3. **Corridors were death traps.** Evasion could not use doors, so a guard in a corridor meant capture. It now searches through unlocked doors.
+4. **Stress froze people when they needed to move.** Near-guard and seen stress were cut to under half.
+5. **Quiet leaders burned doors.** A leader with thermite used it even with a hacker following. They now wait for the silent option on a quiet job.
+6. **Plates and lasers were tripped during evasion.** Evasion, approach tiles and followers now avoid known plates and never stop on a laser cell.
+7. **Bait stops working.** A guard drawn to one spot \`repeatNoiseEscalate\` times treats it as a real threat, and the camera monitor sends someone rather than leave the desk.
+8. **Windows into target rooms.** Early levels had 34-second clean runs through a window into the vault room. Secure and target rooms no longer have windows.
+9. **Exterior vents** could be walked through without taking the grate off. They now need an enter step.
+
+## Known limits
+
+- **Tiers are not a smooth curve in win rate.** The generator thins security until the solver wins, so Expert ends up with about the guards of Hard. Expert's difficulty comes from sensors, lock strength and level layout rather than headcount. Every tier is winnable; the numbers above are not strictly increasing in difficulty.
+- **Windows are the solver's favourite way in**, partly because it stops at two approaches and tries low-threat routes first. That says more about the solver than about what a player should do, but windows may still be slightly too good.
+- **Loud plans are a fixed template** with no fighting back, so their numbers are a floor. They are viable on about half of levels. A player reacting live does better.
+- These bots cannot judge how the game feels. That needs people.
+`;
 const path = new URL('../BALANCE.md', import.meta.url);
-writeFileSync(path, lines.join('\n') + '\n<!-- FINDINGS -->\n');
+writeFileSync(path, `${lines.join('\n')}\n${FINDINGS}`);
 console.log(lines.slice(4).join('\n'));

@@ -28,6 +28,12 @@ export function casingScreen(app, { op }) {
     c.funds -= src.money;
     c.heat = Math.min(100, c.heat + src.heat);
     if (src.days) advanceDays(c, src.days);
+    // A rival can get there first while you are still watching the place.
+    if (!c.jobs.includes(job)) {
+      app.toast(`${job.name} is gone: someone else got there first.`, 'bad');
+      app.persist();
+      return app.go('safehouse');
+    }
     for (const n of r.notes) app.toast(n);
     map.renderer.invalidate();
     app.persist();

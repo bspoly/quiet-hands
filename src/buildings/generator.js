@@ -16,6 +16,7 @@ import { layoutTrain } from './train.js';
 import { validateBuilding } from './validate.js';
 
 const MAX_ATTEMPTS = 40;
+const VAULT_WINDOW = 75;
 const MIN_SIDE = 34;
 const MAX_SIDE = 180;
 
@@ -122,10 +123,16 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt, s
     { ...diff, cameraScale: diff.cameraScale * (tuning.cameraDensity ?? T.cameraDensity) },
     fx.extraCameras,
   );
-  B.sensors = placeSensors(secRng, B, diff);
+  B.sensors = placeSensors(secRng, B, {
+    ...diff,
+    sensors: Math.max(0, diff.sensors - (tuning.sensorDrop ?? 0)),
+  });
   B.panels = placePanels(secRng, B);
   B.civilians = placeCivilians(secRng, B, template, fx);
   B.schedule.shiftAt = Math.round(secRng.range(480, 840));
+  if (B.doors.some((d) => d.lock.type === 'biometric')) {
+    B.schedule.vaultWindow = { at: Math.round(secRng.range(300, 900)), length: VAULT_WINDOW };
+  }
   applyPostModifiers(root.fork('modifiers'), B, modifiers);
 
   B.exitZone = exitZoneFor(B);

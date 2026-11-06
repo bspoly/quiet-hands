@@ -224,13 +224,15 @@ export function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = []
 }
 
 export function intelCoverage(B, intel) {
-  const share = (known, total) => (total ? known / total : 1);
+  // A category the target does not have says nothing about how well you know it.
   const parts = [
-    share(intel.rooms.length, B.rooms.length),
-    share(Object.values(intel.guards).filter((v) => v >= 2).length, B.guards.length),
-    share(intel.cameras.length, B.cameras.length),
-    share(intel.sensors.length, B.sensors.length),
-  ];
+    [intel.rooms.length, B.rooms.length],
+    [Object.values(intel.guards).filter((v) => v >= 2).length, B.guards.length],
+    [intel.cameras.length, B.cameras.length],
+    [intel.sensors.length, B.sensors.length],
+  ]
+    .filter(([, total]) => total > 0)
+    .map(([known, total]) => known / total);
   return parts.reduce((a, b) => a + b, 0) / parts.length;
 }
 

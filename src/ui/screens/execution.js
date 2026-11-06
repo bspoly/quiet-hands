@@ -31,8 +31,8 @@ function capturePrev(w) {
 
 export function executionScreen(app, { op }) {
   const variation = `live-${op.runs.length}`;
+  const crewSnapshot = structuredClone(op.members);
   const world = startReal(op, variation);
-  op.currentVariation = variation;
   const map = new MapView(app, op.B, { onTile: tileClicked, intel: op.intel });
   const left = h('div.sidebar.left.scroll');
   const right = h('div.sidebar');
@@ -337,7 +337,7 @@ export function executionScreen(app, { op }) {
     app.audio.setAmbient(false);
     if (world.outcome.result === 'success') app.audio.success();
     else if (world.outcome.result === 'failed') app.audio.failure();
-    op.runs.push({ variation, orders: world.orders.slice(), outcome: world.outcome });
+    op.runs.push({ variation, orders: world.orders.slice(), outcome: world.outcome, members: crewSnapshot });
     setTimeout(() => {
       if (app.screenName === 'execution') app.go('review', { op, world });
     }, 700);

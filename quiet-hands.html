@@ -1102,6 +1102,8 @@ const DEFS = {
   walkSpeed: [1.6, 0.5, 4, 'Tiles per second when walking.'],
   sneakSpeed: [0.9, 0.3, 2, 'Tiles per second when sneaking. Quiet and low profile.'],
   runSpeed: [3.2, 1.5, 6, 'Tiles per second when running. Loud and very visible.'],
+  staminaTime: [25, 5, 120, 'Seconds of running before a crew member tires and guards can run them down.'],
+  tiredRunScale: [0.78, 0.4, 1, 'Run speed multiplier once tired.'],
   ventSpeedScale: [0.45, 0.2, 1, 'Speed multiplier while crawling through a vent.'],
   carrySlowPerKg: [0.012, 0, 0.05, 'Fractional speed lost per kilogram carried above the free allowance.'],
   carryFreeKg: [8, 0, 30, 'Kilograms a crew member can carry without slowing down.'],
@@ -1537,13 +1539,15 @@ function gatherIntel(B, intel, sourceId, { seed = 'intel', crewRoles = [], floor
 }
 
 function intelCoverage(B, intel) {
-  const share = (known, total) => (total ? known / total : 1);
+  // A category the target does not have says nothing about how well you know it.
   const parts = [
-    share(intel.rooms.length, B.rooms.length),
-    share(Object.values(intel.guards).filter((v) => v >= 2).length, B.guards.length),
-    share(intel.cameras.length, B.cameras.length),
-    share(intel.sensors.length, B.sensors.length),
-  ];
+    [intel.rooms.length, B.rooms.length],
+    [Object.values(intel.guards).filter((v) => v >= 2).length, B.guards.length],
+    [intel.cameras.length, B.cameras.length],
+    [intel.sensors.length, B.sensors.length],
+  ]
+    .filter(([, total]) => total > 0)
+    .map(([known, total]) => known / total);
   return parts.reduce((a, b) => a + b, 0) / parts.length;
 }
 
@@ -4791,6 +4795,7 @@ const { layoutTrain } = __req("src/buildings/train.js");
 const { validateBuilding } = __req("src/buildings/validate.js");
 
 const MAX_ATTEMPTS = 40;
+const VAULT_WINDOW = 75;
 const MIN_SIDE = 34;
 const MAX_SIDE = 180;
 
@@ -4897,10 +4902,16 @@ function attemptBuilding({ seed, type, difficulty, modifiers, tuning, attempt, s
     { ...diff, cameraScale: diff.cameraScale * (tuning.cameraDensity ?? T.cameraDensity) },
     fx.extraCameras,
   );
-  B.sensors = placeSensors(secRng, B, diff);
+  B.sensors = placeSensors(secRng, B, {
+    ...diff,
+    sensors: Math.max(0, diff.sensors - (tuning.sensorDrop ?? 0)),
+  });
   B.panels = placePanels(secRng, B);
   B.civilians = placeCivilians(secRng, B, template, fx);
   B.schedule.shiftAt = Math.round(secRng.range(480, 840));
+  if (B.doors.some((d) => d.lock.type === 'biometric')) {
+    B.schedule.vaultWindow = { at: Math.round(secRng.range(300, 900)), length: VAULT_WINDOW };
+  }
   applyPostModifiers(root.fork('modifiers'), B, modifiers);
 
   B.exitZone = exitZoneFor(B);
@@ -5642,6 +5653,8 @@ function visionPolygon(fl, W, H, x, y, dir, fov, range, rays = 24) {
 };
 __mods["src/crew/visibility.js"] = function (__exp) {
 __exp.updateVisibility = updateVisibility;
+__exp.updateStamina = updateStamina;
+__exp.runStaminaScale = runStaminaScale;
 __exp.crewLegitimate = crewLegitimate;
 // How visible a crew member is right now. Posture and movement feed the perception model;
 // a valid disguise and a crowd change how guards read what they see.
@@ -5668,6 +5681,17 @@ function updateVisibility(world, c) {
 }
 
 const STILL_FACTOR = 0.75;
+
+// Nobody sprints forever. Without this, a crew member faster than the guards could run in
+// circles and never be caught. Rest brings it back at half the rate it went.
+function updateStamina(c, tun, dt) {
+  const running = c.posture === 'run' && c.moving;
+  c.runT = Math.max(0, Math.min(tun.staminaTime * 2, (c.runT ?? 0) + (running ? dt : -dt / 2)));
+}
+
+function runStaminaScale(c, tun) {
+  return (c.runT ?? 0) >= tun.staminaTime ? tun.tiredRunScale : 1;
+}
 
 // Does a guard take this crew member for someone who belongs here? Only a disguised crew
 // member behaving normally in an area their cover allows.
@@ -5832,12 +5856,30 @@ const LIFT_TIME = 4;
 const DOOR_OPEN_TIME = 0.4;
 const ARRIVE_EPS = 1e-3;
 const TAU = Math.PI * 2;
+const LINE_SAMPLES = [0.2, 0.4, 0.6, 0.8];
 
 function agentNode(world, a) {
   return nodeOf(world.grid, a.f, a.x, a.y);
 }
 
-function setPath(a, path) {
+// Agents walk straight from where they stand to the next tile's centre. Coming off a re-path
+// mid-tile, that line can clip the corner of a third tile, which may be a wall or a closed door.
+// If it would, step back to the middle of this tile first, so movement stays on the tile graph.
+function clipsThirdTile(world, a, node) {
+  const n = decodeNode(world.grid, node, scratch);
+  if (n.f !== a.f) return false;
+  const ox = Math.floor(a.x);
+  const oy = Math.floor(a.y);
+  for (const t of LINE_SAMPLES) {
+    const tx = Math.floor(a.x + (n.x + 0.5 - a.x) * t);
+    const ty = Math.floor(a.y + (n.y + 0.5 - a.y) * t);
+    if ((tx !== ox || ty !== oy) && (tx !== n.x || ty !== n.y)) return true;
+  }
+  return false;
+}
+
+function setPath(world, a, path) {
+  if (path.length && clipsThirdTile(world, a, path[0])) path = [agentNode(world, a), ...path];
   a.path = path;
   a.pathIdx = 0;
   a.doorWait = 0;
@@ -5857,7 +5899,7 @@ function hasPath(a) {
 function pathTo(world, a, target, rules) {
   const path = findPath(world.pf, world.grid, agentNode(world, a), target, rules);
   if (!path) return false;
-  setPath(a, path);
+  setPath(world, a, path);
   return true;
 }
 
@@ -5967,6 +6009,7 @@ const REPATH_PURSUIT = 0.5;
 const LOOK_TIME = 2.2;
 const DOOR_CLOSE_DIST = 1.4;
 const HOTSPOT_DECAY = 0.5;
+const CATCH_FADE = 0.1;
 const scratch = {};
 
 function enter(world, g, state) {
@@ -6388,7 +6431,11 @@ function updatePursuing(world, g, dt) {
       g.catchT = 0;
       world.catchCrew(g, c);
     }
-  } else g.catchT = 0;
+  } else {
+    // Near misses add up, and fade slowly. If each one reset this, a door or a doubling-back
+    // would keep a runner free for as long as they liked.
+    g.catchT = Math.max(0, (g.catchT ?? 0) - dt * CATCH_FADE);
+  }
 }
 
 function updateReturning(world, g, dt) {
@@ -7482,6 +7529,18 @@ class World {
     }
   }
 
+  // The vault time lock. Secure doors release on schedule for staff, then seal again. A planner
+  // who knows the time can walk through without touching the lock.
+  updateVaultTimer() {
+    const v = this.B.schedule.vaultWindow;
+    if (!v) return;
+    const open = this.t >= v.at && this.t < v.at + v.length;
+    if (open === !!this.vaultOpen) return;
+    this.vaultOpen = open;
+    for (const d of this.doors) if (d.lock.type === 'biometric') d.outageOpen = open;
+    this.log(open ? 'vaultOpen' : 'vaultSealed', {});
+  }
+
   updateBreaker() {
     if (this.breakerUntil && this.t >= this.breakerUntil) {
       this.breakerUntil = 0;
@@ -7516,6 +7575,7 @@ class World {
     if (this.preStep) this.preStep(this, dt);
     this.updateOutage();
     this.updateBreaker();
+    this.updateVaultTimer();
     this.updateTimedEffects();
     if (this.crewStep) for (const c of this.crew) if (c.active) this.crewStep(this, c, dt);
     updateCameras(this, dt);
@@ -8368,7 +8428,7 @@ const { followPath, hasPath, clearPath, setPath, agentNode, turnToward } = __req
 const { nodeOf, decodeNode, findPath } = __req("src/sim/pathfind.js");
 const { describeAction, chooseOpenMethod, isLocked, resolveRef, REACH, carriedWeight } = __req("src/crew/actions.js");
 const { updateStress } = __req("src/crew/stress.js");
-const { updateVisibility } = __req("src/crew/visibility.js");
+const { updateVisibility, updateStamina, runStaminaScale } = __req("src/crew/visibility.js");
 const { tileExposed, nearestHiddenTile, laserBlocks, onLaserCell } = __req("src/crew/caution.js");
 const { SURFACE_NOISE, TILE, DIRS8 } = __req("src/buildings/tiles.js");
 const { memberScale } = __req("src/crew/members.js");
@@ -8552,6 +8612,7 @@ function speedFor(world, c) {
   const s = c.member.stats;
   let base = c.posture === 'sneak' ? tun.sneakSpeed : c.posture === 'run' ? tun.runSpeed : tun.walkSpeed;
   base *= 0.85 + s.speed * 0.05;
+  if (c.posture === 'run') base *= runStaminaScale(c, tun);
   const free = tun.carryFreeKg + memberScale(c.member, 'carryBonus') - 1 + (s.strength - 3) * 3;
   const over = Math.max(0, carriedWeight(world, c) - free);
   base *= Math.max(tun.minCarrySpeedScale, 1 - over * tun.carrySlowPerKg);
@@ -8789,7 +8850,7 @@ function cautionHold(world, c, step, dt) {
     const path =
       node >= 0 ? findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false)) : null;
     if (path) {
-      setPath(c, path);
+      setPath(world, c, path);
       c.evading = true;
       return false;
     }
@@ -8806,7 +8867,7 @@ function cautionHold(world, c, step, dt) {
     if (node >= 0) {
       const path = findPath(world.pf, world.grid, agentNode(world, c), node, rulesFor(world, c, false));
       if (path) {
-        setPath(c, path);
+        setPath(world, c, path);
         c.evading = true;
         lane.waited = (lane.waited ?? 0) + EVADE_WAIT_COST;
         world.log('evade', { actor: c.id, f: c.f, x: c.x, y: c.y });
@@ -8858,7 +8919,7 @@ function runMove(world, c, dt, step, goal, arrivedFn) {
       return;
     }
     c.lane.noRoute = 0;
-    setPath(c, path);
+    setPath(world, c, path);
     if (!path.length) {
       arrivedFn();
       return;
@@ -8953,7 +9014,7 @@ function runAction(world, c, dt, step) {
           return;
         }
         lane.noRoute = 0;
-        setPath(c, a.path);
+        setPath(world, c, a.path);
       }
       if (
         !c.transit &&
@@ -9015,7 +9076,7 @@ function runFollow(world, c, dt, step) {
     }
     if (!hasPath(c)) {
       const a = approachNode(world, c, d.x, d.y, d.f, false);
-      if (a) setPath(c, a.path);
+      if (a) setPath(world, c, a.path);
     }
     walk(world, c, dt, step);
     return;
@@ -9040,7 +9101,7 @@ function runFollow(world, c, dt, step) {
     lane.repath = REPATH_FOLLOW;
     const n = nodeOf(world.grid, leader.f, leader.x, leader.y);
     const path = findPath(world.pf, world.grid, agentNode(world, c), n, rulesFor(world, c, false));
-    if (path) setPath(c, path);
+    if (path) setPath(world, c, path);
   }
   if (!c.transit && cautious && cautionHold(world, c, step, dt)) return;
   const r = walk(world, c, dt, step);
@@ -9165,6 +9226,7 @@ function openEntry(world, c, e, lane, spec) {
 }
 
 function crewStep(world, c, dt) {
+  updateStamina(c, world.tun, dt);
   updateStress(world, c, dt);
   updateVisibility(world, c);
   c.moving = false;
@@ -9392,7 +9454,7 @@ function validTile(B, f, x, y) {
 function cleanTarget(step, B) {
   const t = step.target;
   if (!t || typeof t !== 'object') return null;
-  if (typeof t.ref === 'string') return { ref: t.ref.slice(0, 40) };
+  if (typeof t.ref === 'string') return t.ref ? { ref: t.ref.slice(0, 40) } : null;
   if (validTile(B, t.f, t.x, t.y)) return { f: t.f, x: t.x, y: t.y };
   return null;
 }
@@ -9511,6 +9573,7 @@ const { createCrewAgent } = __req("src/crew/agent.js");
 const { crewStep, installLane, abortToExit, triggerBranch } = __req("src/crew/executor.js");
 const { sanitizePlan } = __req("src/planning/plan.js");
 const { LOOT_KINDS } = __req("src/data/loot.js");
+const { freeTileIn } = __req("src/buildings/layout.js");
 
 const GETAWAY_POLICE_SCALE = 0.1;
 const PLATE_AVOID = 200;
@@ -9569,8 +9632,16 @@ function createRun(B, members, rawPlan, opts = {}) {
       c.y = lane.start.y + 0.5;
     }
     if (c.member.role === 'inside') {
+      // They work here: already in uniform, with a staff card, somewhere staff belong.
       c.disguised = true;
       world.teamCard = Math.max(world.teamCard, 1);
+      const home = B.rooms.find((r) => r.kind === 'staff' || r.kind === 'kitchen' || r.kind === 'office');
+      const t = home && !lane?.start ? freeTileIn(B, home) : null;
+      if (t) {
+        c.f = home.f;
+        c.x = t.x + 0.5;
+        c.y = t.y + 0.5;
+      }
     }
   }
   return world;
@@ -9644,11 +9715,15 @@ function getawayResult(world) {
 }
 
 function finish(world, reason) {
+  const z = world.B.exitZone;
   for (const c of world.crew) {
-    if (c.active) {
-      c.status = 'left behind';
-      c.active = false;
-    }
+    if (!c.active) continue;
+    c.active = false;
+    // Anyone still at the van when the job ends is already away. Anyone else is not.
+    if (c.f === z.f && c.x >= z.x && c.y >= z.y && c.x < z.x + z.w && c.y < z.y + z.h) {
+      c.status = 'escaped';
+      for (const id of c.carrying) world.secured.push(id);
+    } else c.status = 'left behind';
   }
   const lootItems = world.secured.map((id) => world.loot[id]);
   const raw = lootItems.reduce((sum, l) => sum + l.value, 0);
@@ -10157,51 +10232,30 @@ const { T } = __req("src/data/tunables.js");
 
 const THIN_STEP = 0.14;
 const MIN_DENSITY = 0.35;
+const SENSOR_EASE_FROM = 16;
+const SENSOR_EASE_EVERY = 8;
 
 function generateLevel(params, { retries = T.generatorRetries } = {}) {
   const tried = [];
-  let best = null;
   for (let a = 0; a < retries; a++) {
     const density = Math.max(
       MIN_DENSITY,
       Math.min(params.maxDensity ?? 1, 1 - THIN_STEP * Math.floor(a / 2)),
     );
     const seed = a === 0 ? params.seed : `${params.seed}~${a}`;
-    const B = generateBuilding({
-      ...params,
-      seed,
-      tuning: { guardDensity: density, cameraDensity: density },
-    });
+    // In a small target room the sensors can be what blocks a solution, not the guards.
+    const sensorDrop = Math.max(0, Math.floor((a - SENSOR_EASE_FROM) / SENSOR_EASE_EVERY) + 1);
+    const tuning = { guardDensity: density, cameraDensity: density, sensorDrop };
+    const B = generateBuilding({ ...params, seed, tuning });
     const res = solveLevel(B, { stopWhenSolved: true });
     tried.push({ attempt: a, density, clean: res.clean.length, approaches: res.approaches });
-    const ok = res.clean.length >= 1 && res.approaches >= 2;
-    if (ok) {
-      return { B, solution: res, attempts: a + 1, density, seed, tried, baseSeed: params.seed };
+    if (res.clean.length >= 1 && res.approaches >= 2) {
+      return { B, solution: res, attempts: a + 1, density, sensorDrop, seed, tried, baseSeed: params.seed };
     }
-    if (!best || res.clean.length > best.res.clean.length) best = { B, res, a, density, seed };
   }
   throw new Error(
     `No solvable ${params.type} from seed ${params.seed} in ${retries} tries: ${JSON.stringify(tried.slice(-3))}`,
   );
-}
-
-
-};
-__mods["src/solver/summary.js"] = function (__exp) {
-__exp.summarizeForPage = summarizeForPage;
-// The page-facing summary of a solved level. Same shape from the worker or the fallback.
-function summarizeForPage(L) {
-  const clean = L.solution.clean[0];
-  return {
-    seed: L.seed,
-    density: L.density,
-    attempts: L.attempts,
-    par: L.solution.par,
-    approaches: [...new Set(L.solution.solutions.map((s) => s.entryKind))],
-    solverPlan: clean?.plan ?? null,
-    solverMembers: clean?.members ?? null,
-    solverEntry: clean?.entryKind ?? null,
-  };
 }
 
 
@@ -10644,6 +10698,47 @@ function runStressTest(B, members, plan, opts) {
 
 
 };
+__mods["src/solver/summary.js"] = function (__exp) {
+__exp.summarizeForPage = summarizeForPage;
+// The page-facing summary of a solved level. Same shape from the worker or the fallback.
+// The plan on offer is the sturdiest clean one, not just the first that worked: a clean run
+// only proves it survived one set of timings.
+const { runStressTest } = __req("src/analysis/stress.js");
+
+const CANDIDATES = 4;
+const TRIALS = 6;
+
+function sturdiest(L) {
+  const clean = L.solution.clean.slice(0, CANDIDATES);
+  let best = clean[0] ?? null;
+  let bestScore = -1;
+  for (const s of clean) {
+    const r = runStressTest(L.B, s.members, s.plan, { runs: TRIALS, seed: 'offer' });
+    if (r.successRate > bestScore) {
+      bestScore = r.successRate;
+      best = s;
+    }
+  }
+  return best;
+}
+
+function summarizeForPage(L) {
+  const offer = sturdiest(L);
+  return {
+    seed: L.seed,
+    density: L.density,
+    sensorDrop: L.sensorDrop,
+    attempts: L.attempts,
+    par: L.solution.par,
+    approaches: [...new Set(L.solution.solutions.map((s) => s.entryKind))],
+    solverPlan: offer?.plan ?? null,
+    solverMembers: offer?.members ?? null,
+    solverEntry: offer?.entryKind ?? null,
+  };
+}
+
+
+};
 __mods["src/ui/clients.js"] = function (__exp) {
 __exp.prepareLevel = prepareLevel;
 __exp.runStress = runStress;
@@ -10672,7 +10767,7 @@ function prepareLevel(params) {
     B: generateBuilding({
       ...params,
       seed: res.seed,
-      tuning: { guardDensity: res.density, cameraDensity: res.density },
+      tuning: { guardDensity: res.density, cameraDensity: res.density, sensorDrop: res.sensorDrop },
     }),
   });
   const inline = () =>
@@ -10865,8 +10960,10 @@ function realOptions(op, variation, orders) {
   };
 }
 
-function startReal(op, variation, orders = []) {
-  return createRun(op.B, op.members, op.plan, realOptions(op, variation, orders));
+// members defaults to the crew as they stand. A replay passes the snapshot taken at the start
+// of the run, because the aftermath changes the real crew (tools used, injuries).
+function startReal(op, variation, orders = [], members = op.members) {
+  return createRun(op.B, members, op.plan, realOptions(op, variation, orders));
 }
 
 function stressOptions(op, runs) {
@@ -10894,7 +10991,7 @@ const { serialize, deserialize } = __req("src/save/save.js");
 const { ACHIEVEMENTS } = __req("src/campaign/achievements.js");
 const { dailySeed, hashString } = __req("src/sim/rng.js");
 const { BUILDING_TYPE_IDS, BUILDING_TYPES } = __req("src/data/buildingTypes.js");
-const { buildMission, campaignTuning } = __req("src/ui/mission.js");
+const { buildMission } = __req("src/ui/mission.js");
 const { clock, money } = __req("src/ui/dom.js");
 
 function menuScreen(app) {
@@ -10985,7 +11082,6 @@ async function startDaily(app) {
       kind: 'daily',
       title: `Daily: ${BUILDING_TYPES[type].label}`,
       params: { seed, type, difficulty: 2 },
-      tuning: campaignTuning({ save: {} }),
     });
     app.go('planning', { op });
   } catch (e) {
@@ -13015,6 +13111,12 @@ function casingScreen(app, { op }) {
     c.funds -= src.money;
     c.heat = Math.min(100, c.heat + src.heat);
     if (src.days) advanceDays(c, src.days);
+    // A rival can get there first while you are still watching the place.
+    if (!c.jobs.includes(job)) {
+      app.toast(`${job.name} is gone: someone else got there first.`, 'bad');
+      app.persist();
+      return app.go('safehouse');
+    }
     for (const n of r.notes) app.toast(n);
     map.renderer.invalidate();
     app.persist();
@@ -13409,6 +13511,8 @@ function planningScreen(app, { op }) {
     if (!from.length) return;
     to.push(JSON.stringify(op.plan));
     op.plan = JSON.parse(from.pop());
+    // The crew is part of the plan, so it comes back too.
+    op.members = op.plan.crew.map((id) => op.roster.find((m) => m.id === id)).filter(Boolean);
     if (!op.plan.lanes[ui.selected]) ui.selected = op.members[0]?.id ?? null;
     planChanged();
   }
@@ -13510,6 +13614,7 @@ function planningScreen(app, { op }) {
         ),
         op.kind === 'campaign' && h('div', 'Intel: ', pct(intelCoverage(op.B, op.intel))),
       ),
+      scheduleSection(),
       h(
         'div.sec',
         h('h3', 'Crew on this job'),
@@ -13642,6 +13747,15 @@ function planningScreen(app, { op }) {
               },
               'Show me a working plan',
             ),
+          h(
+            'button',
+            {
+              id: 'btn-share',
+              tip: 'Trade plans for this seed: send a code to a friend, or try to beat theirs.',
+              onclick: sharePlan,
+            },
+            'Share or load a plan',
+          ),
         ),
       ),
       h(
@@ -13674,6 +13788,23 @@ function planningScreen(app, { op }) {
     );
   }
 
+  // What an insider told you. Times are in the same clock as the timeline.
+  function scheduleSection() {
+    if (!op.intel.schedule) return null;
+    const s = op.B.schedule;
+    const row = (label, t, tip) =>
+      h('div.row', { tip }, h('span.dim', label), h('span.mono.right', clock(t)));
+    return h(
+      'div.sec',
+      { id: 'schedule' },
+      h('h3', 'The schedule'),
+      row('Shift change', s.shiftAt, 'Guards hand over, the monitor looks away, and routes reverse.'),
+      s.vaultWindow &&
+        row('Vault time lock opens', s.vaultWindow.at, `Secure doors release for ${s.vaultWindow.length} s.`),
+      s.outage && row('Power cut', s.outage.at, `Lights, cameras and sensors die for ${s.outage.length} s.`),
+    );
+  }
+
   function countSignals() {
     let n = 0;
     for (const id of op.plan.crew) n += op.plan.lanes[id].steps.filter((s) => s.kind === 'signal').length;
@@ -13702,6 +13833,47 @@ function planningScreen(app, { op }) {
       }
     });
     app.toast('Everyone will run for the van if the alarm goes off.');
+  }
+
+  // A plan code is the plan itself. Anything odd in one is dropped by sanitizePlan on the way in.
+  function sharePlan() {
+    const box = h('textarea', { rows: 8, id: 'plan-code', value: JSON.stringify(op.plan) });
+    const load = () => {
+      let raw;
+      try {
+        raw = JSON.parse(box.value);
+      } catch {
+        return app.toast('That is not a plan code.', 'bad');
+      }
+      const ids = (Array.isArray(raw?.crew) ? raw.crew : []).filter((id) =>
+        op.roster.some((m) => m.id === id),
+      );
+      if (!ids.length) return app.toast('None of that crew is available here.', 'bad');
+      edit(() => {
+        setCrew(op, ids);
+        const { plan, warnings } = sanitizePlan(raw, op.B, op.members);
+        op.plan = plan;
+        if (warnings.length) app.toast(`Loaded, with ${warnings.length} problems dropped.`, 'bad');
+        ui.selected = ids[0];
+        ui.list = 'main';
+        ui.step = null;
+      });
+      app.closeModal();
+      app.toast('Plan loaded.');
+    };
+    app.modal(
+      h('h2', 'Share or load a plan'),
+      h(
+        'p.dim',
+        `Works for this exact target: seed ${op.B.seed}. Same seed and same plan always play out the same way.`,
+      ),
+      box,
+      h(
+        'div.row',
+        h('button.primary', { id: 'btn-plan-load', onclick: load }, 'Load this plan'),
+        h('button', { onclick: () => app.closeModal() }, 'Close'),
+      ),
+    );
   }
 
   function loadSolver() {
@@ -13867,11 +14039,14 @@ function planningScreen(app, { op }) {
     const spans = ui.list === 'main' || m.id !== ui.selected ? (ui.preview?.spans[m.id] ?? []) : [];
     const track = h('div.tl-track', { style: { width: `${width}px` } });
     let cursor = 0;
+    let endPx = 0;
     for (const s of steps) {
       const span = spans.find((x) => x.step === s.id);
-      const left = span ? span.from : cursor;
+      // Very short steps get a minimum width. Push the next one along so none is ever covered.
+      const left = Math.max(span ? span.from : cursor, endPx / PX_PER_S);
       const seconds = span ? Math.max(0.1, span.to - span.from) : UNREACHED_S;
       cursor = left + seconds;
+      endPx = left * PX_PER_S + Math.max(MIN_BLOCK_PX, seconds * PX_PER_S);
       const titled = stepTitle(s);
       const block = h(
         `div.tl-block.kind-${s.kind}${span ? '' : '.unreached'}${s.id === ui.step ? '.sel' : ''}${fragility(s.id)}`,
@@ -14206,7 +14381,11 @@ function planningScreen(app, { op }) {
             [2.5, `${T.stressRuns * (1 + lvl) * 2.5} runs`],
           ],
           ui.stressSize ?? 1,
-          (v) => (ui.stressSize = +v),
+          (v) => {
+            ui.stressSize = +v;
+            renderRight();
+          },
+          { id: 'stress-size' },
         ),
         ui.stressProgress === null
           ? h(
@@ -14615,8 +14794,8 @@ function capturePrev(w) {
 
 function executionScreen(app, { op }) {
   const variation = `live-${op.runs.length}`;
+  const crewSnapshot = structuredClone(op.members);
   const world = startReal(op, variation);
-  op.currentVariation = variation;
   const map = new MapView(app, op.B, { onTile: tileClicked, intel: op.intel });
   const left = h('div.sidebar.left.scroll');
   const right = h('div.sidebar');
@@ -14921,7 +15100,7 @@ function executionScreen(app, { op }) {
     app.audio.setAmbient(false);
     if (world.outcome.result === 'success') app.audio.success();
     else if (world.outcome.result === 'failed') app.audio.failure();
-    op.runs.push({ variation, orders: world.orders.slice(), outcome: world.outcome });
+    op.runs.push({ variation, orders: world.orders.slice(), outcome: world.outcome, members: crewSnapshot });
     setTimeout(() => {
       if (app.screenName === 'execution') app.go('review', { op, world });
     }, 700);
@@ -14997,6 +15176,7 @@ __exp.reviewScreen = reviewScreen;
 const { put, h, clear, clock, money } = __req("src/ui/dom.js");
 const { MapView } = __req("src/ui/mapView.js");
 const { startReal } = __req("src/ui/mission.js");
+const { runToEnd } = __req("src/sim/engine.js");
 const { explainRun, guardStateTimeline } = __req("src/analysis/explain.js");
 const { evaluateRun, ACHIEVEMENTS } = __req("src/campaign/achievements.js");
 const { applyAftermath } = __req("src/campaign/campaign.js");
@@ -15035,7 +15215,7 @@ function reviewScreen(app, { op, world }) {
     ui.t = Math.max(0, Math.min(outcome.time, t));
     const tick = Math.round(ui.t / world.dt);
     if (!ui.replay || ui.replay.tick > tick) {
-      ui.replay = startReal(op, run.variation, run.orders);
+      ui.replay = startReal(op, run.variation, run.orders, run.members);
       map.renderer.lastEventIdx = 0;
     }
     while (ui.replay.tick < tick && !ui.replay.outcome) ui.replay.step();
@@ -15299,6 +15479,12 @@ function reviewScreen(app, { op, world }) {
       h('div', `Heat +${r.heatGained}, reputation +${r.repGained}.`),
       r.lines.map((l) => h('div.warn', l)),
     );
+  }
+
+  // A replay is only worth anything if it is exactly what happened, so check every time.
+  const proof = runToEnd(startReal(op, run.variation, run.orders, run.members));
+  if (JSON.stringify(proof) !== JSON.stringify(outcome)) {
+    console.error(`Replay diverged: ${JSON.stringify(proof)} against ${JSON.stringify(outcome)}`);
   }
 
   renderBar();

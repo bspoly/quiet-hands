@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLevel } from '../src/solver/levels.js';
+import { summarizeForPage } from '../src/solver/summary.js';
 import { generateBuilding } from '../src/buildings/generator.js';
 import { solveLevel, computePar } from '../src/solver/solver.js';
 import { createRun, runToEnd } from '../src/sim/engine.js';
@@ -31,6 +32,24 @@ test('solutions replay exactly: a shipped plan is a real plan, deterministic thr
   assert.equal(out.result, 'success');
   assert.equal(out.time, s.outcome.time);
   assert.equal(out.value, s.outcome.value);
+});
+
+test('regression: expert train seeds that once had no solvable level now produce one', () => {
+  const L = generateLevel({ seed: 'bot1', type: 'train', difficulty: 3 });
+  assert.ok(L.solution.clean.length >= 1 && L.solution.approaches >= 2);
+});
+
+test('the page rebuilds exactly the building the solver proved, thinning included', () => {
+  // An expert train often needs late retries, which is where sensors get eased.
+  for (const seed of ['bot1', 'rate3', 'rate7']) {
+    const L = generateLevel({ seed, type: 'train', difficulty: 3 });
+    const res = summarizeForPage(L);
+    const tuning = { guardDensity: res.density, cameraDensity: res.density, sensorDrop: res.sensorDrop };
+    const B = generateBuilding({ seed: res.seed, type: 'train', difficulty: 3, tuning });
+    assert.equal(B.sensors.length, L.B.sensors.length);
+    assert.equal(B.guards.length, L.B.guards.length);
+    assert.deepEqual(Array.from(B.floors[0].tiles), Array.from(L.B.floors[0].tiles));
+  }
 });
 
 test('level generation is deterministic', () => {
